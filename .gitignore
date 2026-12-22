@@ -1,0 +1,13 @@
+# Build output (published via GitHub Releases)
+dist/
+*.exe
+*.pdb
+
+# Temp & IDE files
+*.user
+*.suo
+.vs/
+bin/
+obj/
+Thumbs.db
+desktop.ini

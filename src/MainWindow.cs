@@ -218,7 +218,7 @@ namespace Sweeply
             Enabled,
             Disabled,
             Missing,
-            SystemLevel
+            ScheduledTasks
         }
 
         private class StatTile
@@ -316,7 +316,7 @@ namespace Sweeply
                 FontWeight = FontWeights.Bold,
                 Foreground = UiFactory.Brush(p.TextPrimary)
             });
-            Border verPill = UiFactory.CreatePill("v1.1", p.AccentSoftBg, p.AccentSoftFg);
+            Border verPill = UiFactory.CreatePill("v1.2", p.AccentSoftBg, p.AccentSoftFg);
             verPill.Margin = new Thickness(7, 1, 0, 0);
             nameRow.Children.Add(verPill);
             titleStack.Children.Add(nameRow);
@@ -433,11 +433,11 @@ namespace Sweeply
             }
             else
             {
-                AddStatTile(kpiGrid, 0, (int)StartupFilterMode.All, "全部自启项", "注册表 + 启动目录", p.Accent, p.AccentSoftBg);
-                AddStatTile(kpiGrid, 2, (int)StartupFilterMode.Enabled, "已启用", "开机自动运行", p.GreenDot, p.GreenSoftBg);
-                AddStatTile(kpiGrid, 4, (int)StartupFilterMode.Disabled, "已禁用", "与任务管理器同步", p.NeutralDot, p.NeutralPillBg);
+                AddStatTile(kpiGrid, 0, (int)StartupFilterMode.All, "全部自启项", "注册表 + 目录 + 任务", p.Accent, p.AccentSoftBg);
+                AddStatTile(kpiGrid, 2, (int)StartupFilterMode.Enabled, "已启用", "自动运行中", p.GreenDot, p.GreenSoftBg);
+                AddStatTile(kpiGrid, 4, (int)StartupFilterMode.Disabled, "已禁用", "与系统原生同步", p.NeutralDot, p.NeutralPillBg);
                 AddStatTile(kpiGrid, 6, (int)StartupFilterMode.Missing, "目标丢失", "无失效自启项", p.AmberBg, p.AmberSoftBg);
-                AddStatTile(kpiGrid, 8, (int)StartupFilterMode.SystemLevel, "系统级自启", "HKLM / 公共目录", p.PurpleDot, p.PurpleSoftBg);
+                AddStatTile(kpiGrid, 8, (int)StartupFilterMode.ScheduledTasks, "计划任务", "任务计划程序", p.PurpleDot, p.PurpleSoftBg);
             }
 
             Grid.SetRow(kpiGrid, 1);
@@ -915,7 +915,7 @@ namespace Sweeply
                 SetTileCount((int)StartupFilterMode.Enabled, _allStartups.Count(delegate(StartupItem s) { return s.IsEnabled; }));
                 SetTileCount((int)StartupFilterMode.Disabled, _allStartups.Count(delegate(StartupItem s) { return !s.IsEnabled; }));
                 SetTileCount((int)StartupFilterMode.Missing, _allStartups.Count(delegate(StartupItem s) { return s.IsTargetMissing; }));
-                SetTileCount((int)StartupFilterMode.SystemLevel, _allStartups.Count(delegate(StartupItem s) { return s.RequiresAdmin; }));
+                SetTileCount((int)StartupFilterMode.ScheduledTasks, _allStartups.Count(delegate(StartupItem s) { return s.Source == StartupSource.ScheduledTask; }));
             }
         }
 
@@ -1369,7 +1369,7 @@ namespace Sweeply
                     case StartupFilterMode.Enabled: q = q.Where(delegate(StartupItem s) { return s.IsEnabled; }); break;
                     case StartupFilterMode.Disabled: q = q.Where(delegate(StartupItem s) { return !s.IsEnabled; }); break;
                     case StartupFilterMode.Missing: q = q.Where(delegate(StartupItem s) { return s.IsTargetMissing; }); break;
-                    case StartupFilterMode.SystemLevel: q = q.Where(delegate(StartupItem s) { return s.RequiresAdmin; }); break;
+                    case StartupFilterMode.ScheduledTasks: q = q.Where(delegate(StartupItem s) { return s.Source == StartupSource.ScheduledTask; }); break;
                 }
 
                 if (!string.IsNullOrEmpty(query))
@@ -1379,6 +1379,8 @@ namespace Sweeply
                         return (s.DisplayName != null && s.DisplayName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) ||
                                (s.Name != null && s.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) ||
                                (s.Publisher != null && s.Publisher.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) ||
+                               (s.LocationPath != null && s.LocationPath.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) ||
+                               (s.TriggerSummary != null && s.TriggerSummary.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0) ||
                                (s.Command != null && s.Command.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
                     });
                 }
@@ -1580,12 +1582,12 @@ namespace Sweeply
             {
                 RenderEmptyInspector(
                     "选择左侧自启项查看详情",
-                    "支持一键启用/禁用开机自启（与任务管理器同步），\n自动检测目标文件已丢失的失效自启项。",
+                    "支持一键启用/禁用开机自启（与任务管理器、任务计划程序原生同步），\n自动检测失效项与跨位置重复登记的自启项。",
                     new string[]
                     {
-                        "• 禁用操作使用 Windows 原生 StartupApproved 标记，随时可恢复",
-                        "• 删除注册表自启项前自动导出 .reg 备份",
-                        "• 启动文件夹快捷方式删除时优先移入回收站"
+                        "• 统一管理注册表 Run、启动文件夹与第三方计划任务",
+                        "• 删除前自动导出 .reg / .xml 备份或移入回收站",
+                        "• 自动识别目标丢失与注册表/计划任务重复自启项"
                     });
                 return;
             }
@@ -1616,7 +1618,8 @@ namespace Sweeply
             Grid metaGrid = Create2x2Grid();
             AddMetaChip(metaGrid, 0, 0, "当前状态", item.StatusLabel);
             AddMetaChip(metaGrid, 0, 2, "位置来源", item.SourceLabel);
-            AddMetaChip(metaGrid, 2, 0, "修改权限", item.RequiresAdmin ? "需管理员 (UAC)" : "当前用户");
+            AddMetaChip(metaGrid, 2, 0, item.Source == StartupSource.ScheduledTask ? "触发方式" : "修改权限",
+                item.Source == StartupSource.ScheduledTask ? (item.TriggerSummary ?? "计划任务") : (item.RequiresAdmin ? "需管理员 (UAC)" : "当前用户"));
             AddMetaChip(metaGrid, 2, 2, "目标文件", item.IsTargetMissing ? "已丢失" : "正常存在");
             body.Children.Add(metaGrid);
 
@@ -1669,7 +1672,7 @@ namespace Sweeply
                 });
             }
 
-            AddDetailBox(body, "注册表 / 启动目录位置", item.LocationPath, "复制", CopyWithFeedback(item.LocationPath));
+            AddDetailBox(body, item.Source == StartupSource.ScheduledTask ? "计划任务路径" : "注册表 / 启动目录位置", item.LocationPath, "复制", CopyWithFeedback(item.LocationPath));
             _inspectorContent.Children.Add(body);
         }
 
@@ -1973,13 +1976,17 @@ namespace Sweeply
 
         private async Task DeleteStartupItemFlowAsync(StartupItem item)
         {
+            string safetyNote = "删除前自动导出 .reg 注册表备份";
+            if (item.Source == StartupSource.UserStartupFolder || item.Source == StartupSource.CommonStartupFolder)
+                safetyNote = "快捷方式将移入回收站";
+            else if (item.Source == StartupSource.ScheduledTask)
+                safetyNote = "删除前自动导出 .xml 计划任务备份";
+
             string msg = string.Format(
                 "确定要删除开机自启项“{0}”吗？\n\n• 来源：{1}\n• 安全保护：{2}",
                 item.DisplayName,
                 item.SourceLabel,
-                (item.Source == StartupSource.UserStartupFolder || item.Source == StartupSource.CommonStartupFolder)
-                    ? "快捷方式将移入回收站"
-                    : "删除前自动导出 .reg 注册表备份");
+                safetyNote);
 
             if (MessageBox.Show(this, msg, "确认删除开机自启项", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                 return;

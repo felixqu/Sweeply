@@ -43,6 +43,7 @@ $argsList = @(
     '/reference:System.Xml.dll',
     '/reference:System.Drawing.dll',
     '/reference:System.Xaml.dll',
+    '/reference:Microsoft.CSharp.dll',
     '/reference:Microsoft.VisualBasic.dll',
     "/reference:$wpfDir\WindowsBase.dll",
     "/reference:$wpfDir\PresentationCore.dll",

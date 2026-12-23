@@ -135,8 +135,9 @@ namespace Sweeply
             // 7. Shortcuts on Desktop and Start Menu
             ScanShortcuts(items, seenKeys, app, tokens, installDirs);
 
-            // 8. Startup Run registry entries
+            // 8. Startup Run registry entries & Scheduled Tasks
             ScanStartupEntries(items, seenKeys, installDirs, uninstExe);
+            ScanScheduledTaskRemnants(items, seenKeys, installDirs);
 
             // 9. Environment PATH entries pointing into install directories
             ScanPathEntries(items, seenKeys, installDirs);
@@ -462,6 +463,46 @@ namespace Sweeply
             catch
             {
             }
+        }
+
+        private static void ScanScheduledTaskRemnants(
+            List<RemnantItem> items,
+            HashSet<string> seen,
+            HashSet<string> installDirs)
+        {
+            if (installDirs.Count == 0) return;
+            try
+            {
+                List<StartupItem> all = StartupManager.ScanStartupItems();
+                for (int i = 0; i < all.Count; i++)
+                {
+                    StartupItem s = all[i];
+                    if (s.Source != StartupSource.ScheduledTask) continue;
+                    string exe = RegistryScanner.NormalizeDirPath(s.ExecutablePath);
+                    if (string.IsNullOrWhiteSpace(exe)) continue;
+
+                    foreach (string dir in installDirs)
+                    {
+                        if (exe.StartsWith(dir + "\\", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(exe, dir, StringComparison.OrdinalIgnoreCase))
+                        {
+                            AddItem(items, seen, new RemnantItem
+                            {
+                                IsSelected = true,
+                                Kind = RemnantKind.ScheduledTask,
+                                Risk = RemnantRisk.Safe,
+                                KindLabel = "计划任务自启",
+                                RiskLabel = "安全清理",
+                                Path = s.LocationPath,
+                                Detail = "触发方式: " + (s.TriggerSummary ?? "计划任务") + "  ·  命令: " + s.Command,
+                                RequiresAdmin = true
+                            });
+                            break;
+                        }
+                    }
+                }
+            }
+            catch { }
         }
 
         private static void ScanPathEntries(List<RemnantItem> items, HashSet<string> seen, HashSet<string> installDirs)

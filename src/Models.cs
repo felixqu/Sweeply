@@ -22,6 +22,7 @@ namespace Sweeply
         RegistryValue,
         Shortcut,
         StartupEntry,
+        ScheduledTask,
         PathEntry
     }
 
@@ -38,7 +39,8 @@ namespace Sweeply
         RegistryLocalMachine64,
         RegistryLocalMachine32,
         UserStartupFolder,
-        CommonStartupFolder
+        CommonStartupFolder,
+        ScheduledTask
     }
 
     public class InstalledApp : INotifyPropertyChanged
@@ -199,6 +201,8 @@ namespace Sweeply
         public bool IsDuplicate { get; set; }
         public string DuplicateHint { get; set; }
         public string ExecutableFileName { get; set; }
+        public string TriggerSummary { get; set; }
+        public string TaskPath { get; set; }
 
         public bool IsEnabled
         {
@@ -232,6 +236,10 @@ namespace Sweeply
                     return "找不到启动目标文件 · " + (string.IsNullOrWhiteSpace(ExecutablePath) ? Command : ExecutablePath);
                 }
                 List<string> parts = new List<string>();
+                if (!string.IsNullOrWhiteSpace(TriggerSummary))
+                {
+                    parts.Add(TriggerSummary);
+                }
                 if (!string.IsNullOrWhiteSpace(ExecutableFileName))
                 {
                     parts.Add(ExecutableFileName);

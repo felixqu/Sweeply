@@ -396,6 +396,13 @@ namespace Sweeply
                             DeleteRegistryValueSafe(item.Path, item.ValueName, backupRegistry, backupDir, ref regBackupIndex, res);
                             break;
 
+                        case RemnantKind.ScheduledTask:
+                            StartupActionResult taskRes = StartupManager.ExecuteTaskDeleteDirect(item.Path, backupRegistry, backupDir);
+                            res.Success = taskRes.Success;
+                            res.VerifiedGone = taskRes.Success;
+                            res.Message = taskRes.Message;
+                            break;
+
                         case RemnantKind.PathEntry:
                             RemovePathEntrySafe(item.Path, item.ValueName, res);
                             break;

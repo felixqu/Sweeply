@@ -35,6 +35,7 @@ namespace Sweeply
         {
             _app = app;
             _items = items ?? new List<RemnantItem>();
+            ThemePalette p = FluentTheme.Palette;
 
             Title = "深度残留扫描与清理 — " + (app != null ? app.DisplayName : "");
             Width = 900;
@@ -42,16 +43,16 @@ namespace Sweeply
             MinWidth = 740;
             MinHeight = 520;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            Background = UiFactory.Brush("#F6F8FC");
+            Background = UiFactory.Brush(p.CanvasBg);
             FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI");
-            FluentTheme.ApplyWindowChrome(this, "#F6F8FC");
+            FluentTheme.ApplyWindowChrome(this, p.CanvasBg);
 
             Grid root = new Grid { Margin = new Thickness(20, 14, 20, 18) };
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Header + stat chips
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Select bar
-            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Checklist
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Safety options
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Action buttons
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             // Row 0: Header card with stat chips
             Border headerCard = UiFactory.CreateCard();
@@ -60,11 +61,11 @@ namespace Sweeply
 
             DockPanel headerDock = new DockPanel();
             StackPanel statsRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            statsRow.Children.Add(CreateMiniStat("发现残留", out _txtTotalCount, "#0F172A", "#F8FAFC"));
-            Border s2 = CreateMiniStat("已勾选", out _txtSelectedCount, "#0067C0", "#EFF6FF");
+            statsRow.Children.Add(CreateMiniStat("发现残留", out _txtTotalCount, p.TextPrimary, p.SubtleBg));
+            Border s2 = CreateMiniStat("已勾选", out _txtSelectedCount, p.AccentSoftFg, p.AccentSoftBg);
             s2.Margin = new Thickness(8, 0, 0, 0);
             statsRow.Children.Add(s2);
-            Border s3 = CreateMiniStat("预计释放", out _txtReclaimSize, "#0F766E", "#F0FDFA");
+            Border s3 = CreateMiniStat("预计释放", out _txtReclaimSize, p.TealSoftFg, p.TealSoftBg);
             s3.Margin = new Thickness(8, 0, 0, 0);
             statsRow.Children.Add(s3);
             DockPanel.SetDock(statsRow, Dock.Right);
@@ -74,12 +75,12 @@ namespace Sweeply
             StackPanel titleLine = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             Border iconWell = new Border
             {
-                Width = 32,
-                Height = 32,
+                Width = 34,
+                Height = 34,
                 CornerRadius = new CornerRadius(8),
-                Background = UiFactory.Brush("#EFF6FF"),
+                Background = UiFactory.Brush(p.AccentSoftBg),
                 Margin = new Thickness(0, 0, 10, 0),
-                Child = FluentTheme.CreateVectorIcon(FluentTheme.IconSparkle, "#0067C0", 16, 1.8)
+                Child = FluentTheme.CreateVectorIcon(FluentTheme.IconSparkle, p.AccentSoftFg, 16, 1.8)
             };
             titleLine.Children.Add(iconWell);
 
@@ -89,13 +90,13 @@ namespace Sweeply
                 Text = "深度残留扫描：" + (app != null ? app.DisplayName : ""),
                 FontSize = 15.5,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = UiFactory.Brush("#0F172A")
+                Foreground = UiFactory.Brush(p.TextPrimary)
             });
             texts.Children.Add(new TextBlock
             {
                 Text = "已扫描安装目录、卸载/伴生 GUID 注册表、用户数据、快捷方式、自启项与 PATH",
                 FontSize = 11.5,
-                Foreground = UiFactory.Brush("#64748B"),
+                Foreground = UiFactory.Brush(p.TextMuted),
                 Margin = new Thickness(0, 2, 0, 0)
             });
             titleLine.Children.Add(texts);
@@ -130,7 +131,7 @@ namespace Sweeply
             DockPanel.SetDock(selBtns, Dock.Left);
             selBar.Children.Add(selBtns);
 
-            _uacHintPill = UiFactory.CreateIconPill(FluentTheme.IconShield, "清理含系统项，将弹出一次 UAC 确认", "#FEF3C7", "#92400E");
+            _uacHintPill = UiFactory.CreateIconPill(FluentTheme.IconShield, "清理含系统项，将弹出一次 UAC 确认", p.AmberSoftBg, p.AmberSoftFg);
             _uacHintPill.Visibility = Visibility.Collapsed;
             DockPanel.SetDock(_uacHintPill, Dock.Right);
             selBar.Children.Add(_uacHintPill);
@@ -162,9 +163,9 @@ namespace Sweeply
                     Width = 52,
                     Height = 52,
                     CornerRadius = new CornerRadius(26),
-                    Background = UiFactory.Brush("#DCFCE7"),
+                    Background = UiFactory.Brush(p.GreenSoftBg),
                     HorizontalAlignment = HorizontalAlignment.Center,
-                    Child = FluentTheme.CreateVectorIcon(FluentTheme.IconCheck, "#15803D", 24, 2.4)
+                    Child = FluentTheme.CreateVectorIcon(FluentTheme.IconCheck, p.GreenSoftFg, 24, 2.4)
                 };
                 cleanState.Children.Add(okCircle);
                 cleanState.Children.Add(new TextBlock
@@ -172,7 +173,7 @@ namespace Sweeply
                     Text = "非常干净，未检测到残留项",
                     FontSize = 15,
                     FontWeight = FontWeights.SemiBold,
-                    Foreground = UiFactory.Brush("#166534"),
+                    Foreground = UiFactory.Brush(p.GreenSoftFg),
                     HorizontalAlignment = HorizontalAlignment.Center,
                     Margin = new Thickness(0, 12, 0, 4)
                 });
@@ -180,7 +181,7 @@ namespace Sweeply
                 {
                     Text = "该应用的安装目录、注册表、用户配置、快捷方式及启动项均无残余。",
                     FontSize = 12,
-                    Foreground = UiFactory.Brush("#64748B"),
+                    Foreground = UiFactory.Brush(p.TextMuted),
                     HorizontalAlignment = HorizontalAlignment.Center
                 });
                 listCard.Child = cleanState;
@@ -196,8 +197,8 @@ namespace Sweeply
             // Row 3: Safety options card + Progress
             Border safetyCard = new Border
             {
-                Background = Brushes.White,
-                BorderBrush = UiFactory.Brush("#E2E8F0"),
+                Background = UiFactory.Brush(p.SurfaceBg),
+                BorderBrush = UiFactory.Brush(p.Border),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(10),
                 Padding = new Thickness(14, 10, 14, 10),
@@ -210,7 +211,7 @@ namespace Sweeply
                 Content = "文件/目录优先移入回收站（可随时恢复）",
                 IsChecked = true,
                 FontSize = 12.5,
-                Foreground = UiFactory.Brush("#1E293B"),
+                Foreground = UiFactory.Brush(p.TextPrimary),
                 Margin = new Thickness(0, 0, 26, 0)
             };
             _chkBackupReg = new CheckBox
@@ -218,7 +219,7 @@ namespace Sweeply
                 Content = "删除注册表前自动导出 .reg 备份",
                 IsChecked = true,
                 FontSize = 12.5,
-                Foreground = UiFactory.Brush("#1E293B")
+                Foreground = UiFactory.Brush(p.TextPrimary)
             };
             checksRow.Children.Add(_chkRecycleBin);
             checksRow.Children.Add(_chkBackupReg);
@@ -230,8 +231,8 @@ namespace Sweeply
                 IsIndeterminate = true,
                 Visibility = Visibility.Collapsed,
                 Margin = new Thickness(0, 10, 0, 0),
-                Foreground = UiFactory.Brush("#0067C0"),
-                Background = UiFactory.Brush("#E2E8F0"),
+                Foreground = UiFactory.Brush(p.Accent),
+                Background = UiFactory.Brush(p.Border),
                 BorderThickness = new Thickness(0)
             };
             safetyStack.Children.Add(_progressBar);
@@ -239,7 +240,7 @@ namespace Sweeply
             _txtStatus = new TextBlock
             {
                 FontSize = 12,
-                Foreground = UiFactory.Brush("#64748B"),
+                Foreground = UiFactory.Brush(p.TextMuted),
                 Margin = new Thickness(0, 6, 0, 0),
                 TextWrapping = TextWrapping.Wrap,
                 Text = "提示：绿色“安全清理”项默认勾选；蓝色“用户数据”项默认不勾选，请确认无个人重要文件后再勾。"
@@ -252,7 +253,7 @@ namespace Sweeply
 
             // Row 4: Action buttons
             DockPanel bottomBar = new DockPanel();
-            _btnOpenBackup = UiFactory.CreateIconButton(FluentTheme.IconFolder, "打开备份目录", "#FFFFFF", "#1E293B", "#CBD5E1", "#475569");
+            _btnOpenBackup = UiFactory.CreateIconButton(FluentTheme.IconFolder, "打开备份目录", p.SecondaryBtnBg, p.SecondaryBtnFg, p.SecondaryBtnBorder, p.SecondaryIconFg);
             _btnOpenBackup.Visibility = Visibility.Collapsed;
             _btnOpenBackup.Click += delegate
             {
@@ -274,7 +275,7 @@ namespace Sweeply
             _btnClose.MinWidth = 90;
             _btnClose.Click += delegate { DialogResult = CleanupExecuted; Close(); };
 
-            _btnClean = UiFactory.CreateIconButton(FluentTheme.IconTrash, "执行深度清理", "#C42B1C", "#FFFFFF", "#C42B1C", "#FFFFFF");
+            _btnClean = UiFactory.CreateIconButton(FluentTheme.IconTrash, "执行深度清理", p.DangerBg, p.DangerFg, p.DangerBg, p.DangerFg);
             _btnClean.MinWidth = 160;
             _btnClean.Click += OnCleanClick;
 
@@ -290,6 +291,7 @@ namespace Sweeply
 
         private Border CreateMiniStat(string label, out TextBlock valueTb, string valColor, string bgHex)
         {
+            ThemePalette p = FluentTheme.Palette;
             valueTb = new TextBlock
             {
                 Text = "0",
@@ -304,13 +306,13 @@ namespace Sweeply
             {
                 Text = label,
                 FontSize = 10.5,
-                Foreground = UiFactory.Brush("#64748B"),
+                Foreground = UiFactory.Brush(p.TextMuted),
                 HorizontalAlignment = HorizontalAlignment.Center
             });
             return new Border
             {
                 Background = UiFactory.Brush(bgHex),
-                BorderBrush = UiFactory.Brush("#E2E8F0"),
+                BorderBrush = UiFactory.Brush(p.Border),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(12, 6, 12, 6),
@@ -321,22 +323,23 @@ namespace Sweeply
 
         private void PopulateListItems()
         {
+            ThemePalette p = FluentTheme.Palette;
             _itemsPanel.Children.Clear();
             for (int i = 0; i < _items.Count; i++)
             {
                 RemnantItem item = _items[i];
                 Border card = new Border
                 {
-                    Background = Brushes.White,
-                    BorderBrush = UiFactory.Brush("#EDF2F7"),
+                    Background = UiFactory.Brush(p.SurfaceBg),
+                    BorderBrush = UiFactory.Brush(p.SubtleBorder),
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(8),
                     Padding = new Thickness(12, 10, 12, 10),
                     Margin = new Thickness(2, 0, 2, 6)
                 };
 
-                card.MouseEnter += delegate { card.Background = UiFactory.Brush("#F8FAFC"); card.BorderBrush = UiFactory.Brush("#CBD5E1"); };
-                card.MouseLeave += delegate { card.Background = Brushes.White; card.BorderBrush = UiFactory.Brush("#EDF2F7"); };
+                card.MouseEnter += delegate { card.Background = UiFactory.Brush(p.HoverBg); card.BorderBrush = UiFactory.Brush(p.Border); };
+                card.MouseLeave += delegate { card.Background = UiFactory.Brush(p.SurfaceBg); card.BorderBrush = UiFactory.Brush(p.SubtleBorder); };
 
                 Grid row = new Grid();
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -365,18 +368,18 @@ namespace Sweeply
                 StackPanel info = new StackPanel();
                 StackPanel badges = new StackPanel { Orientation = Orientation.Horizontal };
 
-                string riskBg = "#DCFCE7", riskFg = "#166534", dotColor = "#22C55E";
-                if (item.Risk == RemnantRisk.Caution) { riskBg = "#FEF3C7"; riskFg = "#92400E"; dotColor = "#F59E0B"; }
-                else if (item.Risk == RemnantRisk.UserData) { riskBg = "#DBEAFE"; riskFg = "#1E40AF"; dotColor = "#3B82F6"; }
+                string riskBg = p.GreenSoftBg, riskFg = p.GreenSoftFg, dotColor = p.GreenDot;
+                if (item.Risk == RemnantRisk.Caution) { riskBg = p.AmberSoftBg; riskFg = p.AmberSoftFg; dotColor = p.AmberDot; }
+                else if (item.Risk == RemnantRisk.UserData) { riskBg = p.AccentSoftBg; riskFg = p.AccentSoftFg; dotColor = p.Accent; }
 
                 badges.Children.Add(UiFactory.CreateDotPill(item.RiskLabel, riskBg, riskFg, dotColor));
-                Border kindPill = UiFactory.CreatePill(item.KindLabel, "#F1F5F9", "#334155");
+                Border kindPill = UiFactory.CreatePill(item.KindLabel, p.NeutralPillBg, p.NeutralPillFg);
                 kindPill.Margin = new Thickness(6, 0, 0, 0);
                 badges.Children.Add(kindPill);
 
                 if (item.RequiresAdmin)
                 {
-                    Border adminPill = UiFactory.CreatePill("需管理员", "#FEE2E2", "#991B1B");
+                    Border adminPill = UiFactory.CreatePill("需管理员", p.DangerSoftBg, p.DangerSoftFg);
                     adminPill.Margin = new Thickness(6, 0, 0, 0);
                     badges.Children.Add(adminPill);
                 }
@@ -388,7 +391,7 @@ namespace Sweeply
                     Text = item.DisplayPath,
                     FontSize = 12.5,
                     FontWeight = FontWeights.Medium,
-                    Foreground = UiFactory.Brush("#0F172A"),
+                    Foreground = UiFactory.Brush(p.TextPrimary),
                     Margin = new Thickness(0, 5, 0, 2),
                     TextWrapping = TextWrapping.Wrap
                 });
@@ -397,7 +400,7 @@ namespace Sweeply
                 {
                     Text = item.Detail,
                     FontSize = 11.5,
-                    Foreground = UiFactory.Brush("#64748B"),
+                    Foreground = UiFactory.Brush(p.TextMuted),
                     TextWrapping = TextWrapping.Wrap
                 });
 
@@ -409,7 +412,7 @@ namespace Sweeply
                     item.Kind == RemnantKind.UserDataDir ||
                     item.Kind == RemnantKind.Shortcut)
                 {
-                    Button openBtn = UiFactory.CreateIconButton(FluentTheme.IconFolder, "定位", "#F8FAFC", "#334155", "#E2E8F0", "#64748B");
+                    Button openBtn = UiFactory.CreateIconButton(FluentTheme.IconFolder, "定位", p.SubtleBg, p.TextSecondary, p.Border, p.TextMuted);
                     openBtn.Padding = new Thickness(9, 5, 9, 5);
                     openBtn.VerticalAlignment = VerticalAlignment.Center;
                     openBtn.Margin = new Thickness(10, 0, 0, 0);
@@ -441,14 +444,8 @@ namespace Sweeply
         {
             for (int i = 0; i < _items.Count; i++)
             {
-                if (!select)
-                {
-                    _items[i].IsSelected = false;
-                }
-                else
-                {
-                    _items[i].IsSelected = includeUserData || (_items[i].Risk != RemnantRisk.UserData);
-                }
+                if (!select) _items[i].IsSelected = false;
+                else _items[i].IsSelected = includeUserData || (_items[i].Risk != RemnantRisk.UserData);
             }
             UpdateSummary();
         }
@@ -523,13 +520,13 @@ namespace Sweeply
                 _btnOpenBackup.Visibility = Visibility.Visible;
             }
 
-            // Render crisp verification report cards
+            ThemePalette p = FluentTheme.Palette;
             _itemsPanel.Children.Clear();
 
             Border banner = new Border
             {
-                Background = UiFactory.Brush(summary.FailedCount == 0 ? "#F0FDF4" : "#FFFBEB"),
-                BorderBrush = UiFactory.Brush(summary.FailedCount == 0 ? "#86EFAC" : "#FCD34D"),
+                Background = UiFactory.Brush(summary.FailedCount == 0 ? p.GreenSoftBg : p.AmberSoftBg),
+                BorderBrush = UiFactory.Brush(summary.FailedCount == 0 ? p.GreenBorder : p.AmberBorder),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(9),
                 Padding = new Thickness(14, 11, 14, 11),
@@ -538,7 +535,7 @@ namespace Sweeply
             StackPanel bannerRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             bannerRow.Children.Add(FluentTheme.CreateVectorIcon(
                 summary.FailedCount == 0 ? FluentTheme.IconCheck : FluentTheme.IconWarning,
-                summary.FailedCount == 0 ? "#15803D" : "#B45309",
+                summary.FailedCount == 0 ? p.GreenSoftFg : p.AmberSoftFg,
                 18,
                 2.2));
             bannerRow.Children.Add(new TextBlock
@@ -546,7 +543,7 @@ namespace Sweeply
                 Text = string.Format("清理报告：成功清理并验证 {0} 项，失败 {1} 项。", summary.SucceededCount, summary.FailedCount),
                 FontSize = 13,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = UiFactory.Brush(summary.FailedCount == 0 ? "#166534" : "#92400E"),
+                Foreground = UiFactory.Brush(summary.FailedCount == 0 ? p.GreenSoftFg : p.AmberSoftFg),
                 Margin = new Thickness(10, 0, 0, 0)
             });
             banner.Child = bannerRow;
@@ -557,8 +554,8 @@ namespace Sweeply
                 CleanupItemResult r = summary.Results[i];
                 Border resCard = new Border
                 {
-                    Background = Brushes.White,
-                    BorderBrush = UiFactory.Brush("#EDF2F7"),
+                    Background = UiFactory.Brush(p.SurfaceBg),
+                    BorderBrush = UiFactory.Brush(p.SubtleBorder),
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(8),
                     Padding = new Thickness(12, 9, 12, 9),
@@ -568,15 +565,15 @@ namespace Sweeply
                 StackPanel top = new StackPanel { Orientation = Orientation.Horizontal };
                 top.Children.Add(UiFactory.CreateDotPill(
                     r.Success ? "已验证删除" : "清理失败",
-                    r.Success ? "#DCFCE7" : "#FEE2E2",
-                    r.Success ? "#166534" : "#991B1B",
-                    r.Success ? "#22C55E" : "#EF4444"));
+                    r.Success ? p.GreenSoftBg : p.DangerSoftBg,
+                    r.Success ? p.GreenSoftFg : p.DangerSoftFg,
+                    r.Success ? p.GreenDot : "#EF4444"));
                 top.Children.Add(new TextBlock
                 {
                     Text = r.Path,
                     FontSize = 12.5,
                     FontWeight = FontWeights.Medium,
-                    Foreground = UiFactory.Brush("#0F172A"),
+                    Foreground = UiFactory.Brush(p.TextPrimary),
                     Margin = new Thickness(8, 0, 0, 0),
                     TextWrapping = TextWrapping.Wrap
                 });
@@ -585,7 +582,7 @@ namespace Sweeply
                 {
                     Text = r.Message,
                     FontSize = 11.5,
-                    Foreground = UiFactory.Brush(r.Success ? "#64748B" : "#B91C1C"),
+                    Foreground = UiFactory.Brush(r.Success ? p.TextMuted : p.DangerSoftFg),
                     Margin = new Thickness(0, 4, 0, 0)
                 });
                 resCard.Child = sp;
@@ -595,7 +592,7 @@ namespace Sweeply
             _txtStatus.Text = !string.IsNullOrWhiteSpace(_lastBackupDir)
                 ? "全部清理完成，注册表 .reg 备份与日志已自动保存，可点击左下角“打开备份目录”查看。"
                 : "清理操作已执行完毕。";
-            _txtStatus.Foreground = UiFactory.Brush(summary.FailedCount == 0 ? "#15803D" : "#B45309");
+            _txtStatus.Foreground = UiFactory.Brush(summary.FailedCount == 0 ? p.GreenSoftFg : p.AmberSoftFg);
             UiFactory.SetIconButtonLabel(_btnClean, "清理已完成");
             _btnClean.IsEnabled = false;
         }

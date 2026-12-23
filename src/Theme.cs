@@ -1,36 +1,294 @@
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
+using Microsoft.Win32;
 
 namespace Sweeply
 {
+    public class ThemePalette
+    {
+        public string CanvasBg;
+        public string SurfaceBg;
+        public string HeaderBg;
+        public string SubtleBg;
+        public string ColumnHeaderBg;
+        public string Border;
+        public string SubtleBorder;
+        public string HoverBg;
+        public string SelectedBg;
+        public string SelectedBorder;
+        public string TextPrimary;
+        public string TextSecondary;
+        public string TextMuted;
+        public string TextHint;
+        public string Accent;
+        public string AccentSoftBg;
+        public string AccentSoftFg;
+        public string DangerBg;
+        public string DangerFg;
+        public string DangerSoftBg;
+        public string DangerSoftFg;
+        public string AmberBg;
+        public string AmberBorder;
+        public string AmberSoftBg;
+        public string AmberSoftFg;
+        public string AmberDot;
+        public string GreenSoftBg;
+        public string GreenSoftFg;
+        public string GreenBorder;
+        public string GreenDot;
+        public string TealSoftBg;
+        public string TealSoftFg;
+        public string TealDot;
+        public string PurpleSoftBg;
+        public string PurpleSoftFg;
+        public string PurpleBorder;
+        public string PurpleDot;
+        public string NeutralPillBg;
+        public string NeutralPillFg;
+        public string NeutralDot;
+        public string SecondaryBtnBg;
+        public string SecondaryBtnFg;
+        public string SecondaryBtnBorder;
+        public string SecondaryIconFg;
+        public string InputBg;
+        public string InputFocusBg;
+        public string ScrollThumb;
+        public string ScrollThumbHover;
+        public string ScrollThumbDrag;
+        public string ScrollTrackHover;
+        public string ShadowColor;
+        public double ShadowOpacity;
+        public string SegmentedBg;
+        public string SegmentedActiveBg;
+    }
+
     public static class FluentTheme
     {
-        // Windows 11 DWM APIs for seamless title bar color and native rounded corners
         [DllImport("dwmapi.dll", PreserveSig = true)]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
+        private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20;
         private const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
         private const int DWMWA_CAPTION_COLOR = 35;
         private const int DWMWA_TEXT_COLOR = 36;
         private const int DWMWCP_ROUND = 2;
 
+        public static bool IsDark { get; private set; }
+        public static ThemePalette Palette { get; private set; }
+
+        private static string SettingsPath
+        {
+            get
+            {
+                return System.IO.Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Sweeply",
+                    "settings.ini");
+            }
+        }
+
+        static FluentTheme()
+        {
+            bool initialDark = LoadInitialDarkPreference();
+            SetTheme(initialDark, false);
+        }
+
+        private static bool LoadInitialDarkPreference()
+        {
+            try
+            {
+                if (File.Exists(SettingsPath))
+                {
+                    string text = File.ReadAllText(SettingsPath).Trim().ToLowerInvariant();
+                    if (text.Contains("theme=dark")) return true;
+                    if (text.Contains("theme=light")) return false;
+                }
+            }
+            catch { }
+
+            // Default to Windows system theme preference
+            try
+            {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", false))
+                {
+                    if (k != null)
+                    {
+                        object v = k.GetValue("AppsUseLightTheme");
+                        if (v != null && Convert.ToInt32(v) == 0) return true;
+                    }
+                }
+            }
+            catch { }
+
+            return false;
+        }
+
+        public static void SetTheme(bool dark, bool persist)
+        {
+            IsDark = dark;
+            Palette = dark ? BuildDarkPalette() : BuildLightPalette();
+
+            if (persist)
+            {
+                try
+                {
+                    string dir = System.IO.Path.GetDirectoryName(SettingsPath);
+                    if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                    File.WriteAllText(SettingsPath, dark ? "theme=dark\r\n" : "theme=light\r\n");
+                }
+                catch { }
+            }
+
+            if (Application.Current != null)
+            {
+                Application.Current.Resources.MergedDictionaries.Clear();
+                Application.Current.Resources.MergedDictionaries.Add(CreateGlobalResources());
+            }
+        }
+
+        private static ThemePalette BuildLightPalette()
+        {
+            return new ThemePalette
+            {
+                CanvasBg = "#F4F6FB",
+                SurfaceBg = "#FFFFFF",
+                HeaderBg = "#FFFFFF",
+                SubtleBg = "#F8FAFC",
+                ColumnHeaderBg = "#FAFBFE",
+                Border = "#E2E8F0",
+                SubtleBorder = "#EDF2F7",
+                HoverBg = "#F8FAFC",
+                SelectedBg = "#EFF6FF",
+                SelectedBorder = "#BFDBFE",
+                TextPrimary = "#0F172A",
+                TextSecondary = "#334155",
+                TextMuted = "#64748B",
+                TextHint = "#94A3B8",
+                Accent = "#0067C0",
+                AccentSoftBg = "#EFF6FF",
+                AccentSoftFg = "#0284C7",
+                DangerBg = "#C42B1C",
+                DangerFg = "#FFFFFF",
+                DangerSoftBg = "#FEE2E2",
+                DangerSoftFg = "#991B1B",
+                AmberBg = "#D97706",
+                AmberBorder = "#FCD34D",
+                AmberSoftBg = "#FFFBEB",
+                AmberSoftFg = "#B45309",
+                AmberDot = "#F59E0B",
+                GreenSoftBg = "#DCFCE7",
+                GreenSoftFg = "#166534",
+                GreenBorder = "#86EFAC",
+                GreenDot = "#22C55E",
+                TealSoftBg = "#CCFBF1",
+                TealSoftFg = "#0F766E",
+                TealDot = "#14B8A6",
+                PurpleSoftBg = "#F3E8FF",
+                PurpleSoftFg = "#7E22CE",
+                PurpleBorder = "#E9D5FF",
+                PurpleDot = "#A855F7",
+                NeutralPillBg = "#F1F5F9",
+                NeutralPillFg = "#475569",
+                NeutralDot = "#64748B",
+                SecondaryBtnBg = "#FFFFFF",
+                SecondaryBtnFg = "#1E293B",
+                SecondaryBtnBorder = "#CBD5E1",
+                SecondaryIconFg = "#475569",
+                InputBg = "#F8FAFC",
+                InputFocusBg = "#FFFFFF",
+                ScrollThumb = "#CBD5E1",
+                ScrollThumbHover = "#94A3B8",
+                ScrollThumbDrag = "#64748B",
+                ScrollTrackHover = "#0D0F172A",
+                ShadowColor = "#0F172A",
+                ShadowOpacity = 0.045,
+                SegmentedBg = "#F1F5F9",
+                SegmentedActiveBg = "#FFFFFF"
+            };
+        }
+
+        private static ThemePalette BuildDarkPalette()
+        {
+            return new ThemePalette
+            {
+                CanvasBg = "#111622",
+                SurfaceBg = "#1A202E",
+                HeaderBg = "#161B27",
+                SubtleBg = "#212838",
+                ColumnHeaderBg = "#171D2A",
+                Border = "#2A3346",
+                SubtleBorder = "#232B3C",
+                HoverBg = "#222A3B",
+                SelectedBg = "#1E2E47",
+                SelectedBorder = "#3B82F6",
+                TextPrimary = "#F1F5F9",
+                TextSecondary = "#CBD5E1",
+                TextMuted = "#94A3B8",
+                TextHint = "#64748B",
+                Accent = "#3B82F6",
+                AccentSoftBg = "#172742",
+                AccentSoftFg = "#60A5FA",
+                DangerBg = "#DC2626",
+                DangerFg = "#FFFFFF",
+                DangerSoftBg = "#3D181C",
+                DangerSoftFg = "#FCA5A5",
+                AmberBg = "#D97706",
+                AmberBorder = "#854D0E",
+                AmberSoftBg = "#332510",
+                AmberSoftFg = "#FBBF24",
+                AmberDot = "#FBBF24",
+                GreenSoftBg = "#123123",
+                GreenSoftFg = "#4ADE80",
+                GreenBorder = "#166534",
+                GreenDot = "#4ADE80",
+                TealSoftBg = "#113231",
+                TealSoftFg = "#2DD4BF",
+                TealDot = "#2DD4BF",
+                PurpleSoftBg = "#2C1B40",
+                PurpleSoftFg = "#C084FC",
+                PurpleBorder = "#581C87",
+                PurpleDot = "#C084FC",
+                NeutralPillBg = "#263043",
+                NeutralPillFg = "#94A3B8",
+                NeutralDot = "#94A3B8",
+                SecondaryBtnBg = "#22293A",
+                SecondaryBtnFg = "#E2E8F0",
+                SecondaryBtnBorder = "#354159",
+                SecondaryIconFg = "#94A3B8",
+                InputBg = "#131926",
+                InputFocusBg = "#171E2E",
+                ScrollThumb = "#3D4960",
+                ScrollThumbHover = "#5C6D8A",
+                ScrollThumbDrag = "#7D91B3",
+                ScrollTrackHover = "#1AFFFFFF",
+                ShadowColor = "#000000",
+                ShadowOpacity = 0.28,
+                SegmentedBg = "#111622",
+                SegmentedActiveBg = "#263147"
+            };
+        }
+
         public static void ApplyWindowChrome(Window window, string captionHex)
         {
             if (window == null) return;
-            window.SourceInitialized += delegate
+
+            Action applyNow = delegate
             {
                 try
                 {
                     IntPtr hwnd = new WindowInteropHelper(window).Handle;
                     if (hwnd == IntPtr.Zero) return;
+
+                    int darkFlag = IsDark ? 1 : 0;
+                    DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref darkFlag, sizeof(int));
 
                     int corner = DWMWCP_ROUND;
                     DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ref corner, sizeof(int));
@@ -39,17 +297,26 @@ namespace Sweeply
                     int colorRef = c.R | (c.G << 8) | (c.B << 16);
                     DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ref colorRef, sizeof(int));
 
-                    int textRef = 0x0F | (0x17 << 8) | (0x2A << 16);
+                    Color tc = (Color)ColorConverter.ConvertFromString(Palette.TextPrimary);
+                    int textRef = tc.R | (tc.G << 8) | (tc.B << 16);
                     DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, ref textRef, sizeof(int));
                 }
-                catch
-                {
-                }
+                catch { }
             };
+
+            if (new WindowInteropHelper(window).Handle != IntPtr.Zero)
+            {
+                applyNow();
+            }
+            else
+            {
+                window.SourceInitialized += delegate { applyNow(); };
+            }
         }
 
         public static ResourceDictionary CreateGlobalResources()
         {
+            ThemePalette p = Palette;
             string xaml =
                 "<ResourceDictionary xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" " +
                 "xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">" +
@@ -70,11 +337,11 @@ namespace Sweeply
                 "                  <Thumb.Template>" +
                 "                    <ControlTemplate TargetType=\"Thumb\">" +
                 "                      <Border Background=\"Transparent\">" +
-                "                        <Border x:Name=\"thumbPill\" Width=\"4\" Background=\"#CBD5E1\" CornerRadius=\"2\" HorizontalAlignment=\"Right\" Margin=\"0,0,2,0\"/>" +
+                "                        <Border x:Name=\"thumbPill\" Width=\"4\" Background=\"" + p.ScrollThumb + "\" CornerRadius=\"2\" HorizontalAlignment=\"Right\" Margin=\"0,0,2,0\"/>" +
                 "                      </Border>" +
                 "                      <ControlTemplate.Triggers>" +
                 "                        <DataTrigger Binding=\"{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ScrollBar}}\" Value=\"True\">" +
-                "                          <Setter TargetName=\"thumbPill\" Property=\"Background\" Value=\"#94A3B8\"/>" +
+                "                          <Setter TargetName=\"thumbPill\" Property=\"Background\" Value=\"" + p.ScrollThumbHover + "\"/>" +
                 "                          <Setter TargetName=\"thumbPill\" Property=\"CornerRadius\" Value=\"4.5\"/>" +
                 "                          <Setter TargetName=\"thumbPill\" Property=\"Margin\" Value=\"0,0,1,0\"/>" +
                 "                          <DataTrigger.EnterActions>" +
@@ -93,7 +360,7 @@ namespace Sweeply
                 "                          </DataTrigger.ExitActions>" +
                 "                        </DataTrigger>" +
                 "                        <Trigger Property=\"IsDragging\" Value=\"True\">" +
-                "                          <Setter TargetName=\"thumbPill\" Property=\"Background\" Value=\"#64748B\"/>" +
+                "                          <Setter TargetName=\"thumbPill\" Property=\"Background\" Value=\"" + p.ScrollThumbDrag + "\"/>" +
                 "                          <Setter TargetName=\"thumbPill\" Property=\"Width\" Value=\"9\"/>" +
                 "                          <Setter TargetName=\"thumbPill\" Property=\"CornerRadius\" Value=\"4.5\"/>" +
                 "                          <Setter TargetName=\"thumbPill\" Property=\"Margin\" Value=\"0,0,1,0\"/>" +
@@ -107,7 +374,7 @@ namespace Sweeply
                 "          </Grid>" +
                 "          <ControlTemplate.Triggers>" +
                 "            <Trigger Property=\"IsMouseOver\" Value=\"True\">" +
-                "              <Setter TargetName=\"trackBg\" Property=\"Background\" Value=\"#0D0F172A\"/>" +
+                "              <Setter TargetName=\"trackBg\" Property=\"Background\" Value=\"" + p.ScrollTrackHover + "\"/>" +
                 "            </Trigger>" +
                 "          </ControlTemplate.Triggers>" +
                 "        </ControlTemplate>" +
@@ -119,23 +386,24 @@ namespace Sweeply
                 "  <Style TargetType=\"CheckBox\">" +
                 "    <Setter Property=\"Cursor\" Value=\"Hand\"/>" +
                 "    <Setter Property=\"VerticalContentAlignment\" Value=\"Center\"/>" +
+                "    <Setter Property=\"Foreground\" Value=\"" + p.TextSecondary + "\"/>" +
                 "    <Setter Property=\"Template\">" +
                 "      <Setter.Value>" +
                 "        <ControlTemplate TargetType=\"CheckBox\">" +
                 "          <StackPanel Orientation=\"Horizontal\" VerticalAlignment=\"Center\">" +
-                "            <Border x:Name=\"box\" Width=\"17\" Height=\"17\" CornerRadius=\"4.5\" Background=\"#FFFFFF\" BorderBrush=\"#94A3B8\" BorderThickness=\"1.5\" VerticalAlignment=\"Center\">" +
+                "            <Border x:Name=\"box\" Width=\"17\" Height=\"17\" CornerRadius=\"4.5\" Background=\"" + p.SurfaceBg + "\" BorderBrush=\"" + p.TextMuted + "\" BorderThickness=\"1.5\" VerticalAlignment=\"Center\">" +
                 "              <Path x:Name=\"mark\" Data=\"M 3.5,8.5 L 6.8,11.8 L 12.8,4.8\" Stroke=\"#FFFFFF\" StrokeThickness=\"2\" StrokeStartLineCap=\"Round\" StrokeEndLineCap=\"Round\" StrokeLineJoin=\"Round\" Visibility=\"Collapsed\"/>" +
                 "            </Border>" +
                 "            <ContentPresenter Margin=\"8,0,0,0\" VerticalAlignment=\"Center\"/>" +
                 "          </StackPanel>" +
                 "          <ControlTemplate.Triggers>" +
                 "            <Trigger Property=\"IsChecked\" Value=\"True\">" +
-                "              <Setter TargetName=\"box\" Property=\"Background\" Value=\"#0067C0\"/>" +
-                "              <Setter TargetName=\"box\" Property=\"BorderBrush\" Value=\"#0067C0\"/>" +
+                "              <Setter TargetName=\"box\" Property=\"Background\" Value=\"" + p.Accent + "\"/>" +
+                "              <Setter TargetName=\"box\" Property=\"BorderBrush\" Value=\"" + p.Accent + "\"/>" +
                 "              <Setter TargetName=\"mark\" Property=\"Visibility\" Value=\"Visible\"/>" +
                 "            </Trigger>" +
                 "            <Trigger Property=\"IsMouseOver\" Value=\"True\">" +
-                "              <Setter TargetName=\"box\" Property=\"BorderBrush\" Value=\"#0067C0\"/>" +
+                "              <Setter TargetName=\"box\" Property=\"BorderBrush\" Value=\"" + p.Accent + "\"/>" +
                 "            </Trigger>" +
                 "            <Trigger Property=\"IsEnabled\" Value=\"False\">" +
                 "              <Setter Property=\"Opacity\" Value=\"0.45\"/>" +
@@ -146,29 +414,60 @@ namespace Sweeply
                 "    </Setter>" +
                 "  </Style>" +
 
-                // Sleek rounded ListBoxItem (replaces default harsh WPF blue selection!)
+                // Windows 11 Fluent Pill ToggleSwitch (Button-based so async UAC never breaks OneWay DataBinding!)
+                "  <Style x:Key=\"FluentToggleSwitch\" TargetType=\"Button\">" +
+                "    <Setter Property=\"Cursor\" Value=\"Hand\"/>" +
+                "    <Setter Property=\"FocusVisualStyle\" Value=\"{x:Null}\"/>" +
+                "    <Setter Property=\"Template\">" +
+                "      <Setter.Value>" +
+                "        <ControlTemplate TargetType=\"Button\">" +
+                "          <Border x:Name=\"track\" Width=\"40\" Height=\"22\" CornerRadius=\"11\" Background=\"" + p.NeutralPillBg + "\" BorderBrush=\"" + p.SecondaryBtnBorder + "\" BorderThickness=\"1.2\" Padding=\"2\">" +
+                "            <Ellipse x:Name=\"knob\" Width=\"14\" Height=\"14\" Fill=\"" + p.TextMuted + "\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"1,0,0,0\"/>" +
+                "          </Border>" +
+                "          <ControlTemplate.Triggers>" +
+                "            <DataTrigger Binding=\"{Binding IsEnabled}\" Value=\"True\">" +
+                "              <Setter TargetName=\"track\" Property=\"Background\" Value=\"" + p.Accent + "\"/>" +
+                "              <Setter TargetName=\"track\" Property=\"BorderBrush\" Value=\"" + p.Accent + "\"/>" +
+                "              <Setter TargetName=\"knob\" Property=\"Fill\" Value=\"#FFFFFF\"/>" +
+                "              <Setter TargetName=\"knob\" Property=\"HorizontalAlignment\" Value=\"Right\"/>" +
+                "              <Setter TargetName=\"knob\" Property=\"Margin\" Value=\"0,0,1,0\"/>" +
+                "            </DataTrigger>" +
+                "            <Trigger Property=\"IsMouseOver\" Value=\"True\">" +
+                "              <Setter TargetName=\"track\" Property=\"Opacity\" Value=\"0.88\"/>" +
+                "            </Trigger>" +
+                "            <Trigger Property=\"IsEnabled\" Value=\"False\">" +
+                "              <Setter Property=\"Opacity\" Value=\"0.4\"/>" +
+                "            </Trigger>" +
+                "          </ControlTemplate.Triggers>" +
+                "        </ControlTemplate>" +
+                "      </Setter.Value>" +
+                "    </Setter>" +
+                "  </Style>" +
+
+                // Sleek rounded ListBoxItem
                 "  <Style x:Key=\"AppListItemStyle\" TargetType=\"ListBoxItem\">" +
                 "    <Setter Property=\"HorizontalContentAlignment\" Value=\"Stretch\"/>" +
                 "    <Setter Property=\"Padding\" Value=\"0\"/>" +
                 "    <Setter Property=\"Margin\" Value=\"4,3\"/>" +
                 "    <Setter Property=\"Cursor\" Value=\"Hand\"/>" +
+                "    <Setter Property=\"FocusVisualStyle\" Value=\"{x:Null}\"/>" +
                 "    <Setter Property=\"Template\">" +
                 "      <Setter.Value>" +
                 "        <ControlTemplate TargetType=\"ListBoxItem\">" +
                 "          <Border x:Name=\"rowBd\" Background=\"Transparent\" BorderBrush=\"Transparent\" BorderThickness=\"1\" CornerRadius=\"9\">" +
                 "            <Grid>" +
-                "              <Border x:Name=\"accentBar\" Width=\"3.5\" Height=\"28\" CornerRadius=\"2\" Background=\"#0067C0\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"2,0,0,0\" Visibility=\"Collapsed\"/>" +
+                "              <Border x:Name=\"accentBar\" Width=\"3.5\" Height=\"28\" CornerRadius=\"2\" Background=\"" + p.Accent + "\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Margin=\"2,0,0,0\" Visibility=\"Collapsed\"/>" +
                 "              <ContentPresenter Margin=\"4,0,0,0\"/>" +
                 "            </Grid>" +
                 "          </Border>" +
                 "          <ControlTemplate.Triggers>" +
                 "            <Trigger Property=\"IsMouseOver\" Value=\"True\">" +
-                "              <Setter TargetName=\"rowBd\" Property=\"Background\" Value=\"#F8FAFC\"/>" +
-                "              <Setter TargetName=\"rowBd\" Property=\"BorderBrush\" Value=\"#E2E8F0\"/>" +
+                "              <Setter TargetName=\"rowBd\" Property=\"Background\" Value=\"" + p.HoverBg + "\"/>" +
+                "              <Setter TargetName=\"rowBd\" Property=\"BorderBrush\" Value=\"" + p.Border + "\"/>" +
                 "            </Trigger>" +
                 "            <Trigger Property=\"IsSelected\" Value=\"True\">" +
-                "              <Setter TargetName=\"rowBd\" Property=\"Background\" Value=\"#EFF6FF\"/>" +
-                "              <Setter TargetName=\"rowBd\" Property=\"BorderBrush\" Value=\"#BFDBFE\"/>" +
+                "              <Setter TargetName=\"rowBd\" Property=\"Background\" Value=\"" + p.SelectedBg + "\"/>" +
+                "              <Setter TargetName=\"rowBd\" Property=\"BorderBrush\" Value=\"" + p.SelectedBorder + "\"/>" +
                 "              <Setter TargetName=\"accentBar\" Property=\"Visibility\" Value=\"Visible\"/>" +
                 "            </Trigger>" +
                 "          </ControlTemplate.Triggers>" +
@@ -179,9 +478,9 @@ namespace Sweeply
 
                 // Modern Fluent ComboBox
                 "  <Style TargetType=\"ComboBox\">" +
-                "    <Setter Property=\"Foreground\" Value=\"#1E293B\"/>" +
-                "    <Setter Property=\"Background\" Value=\"#FFFFFF\"/>" +
-                "    <Setter Property=\"BorderBrush\" Value=\"#CBD5E1\"/>" +
+                "    <Setter Property=\"Foreground\" Value=\"" + p.TextPrimary + "\"/>" +
+                "    <Setter Property=\"Background\" Value=\"" + p.SurfaceBg + "\"/>" +
+                "    <Setter Property=\"BorderBrush\" Value=\"" + p.SecondaryBtnBorder + "\"/>" +
                 "    <Setter Property=\"BorderThickness\" Value=\"1\"/>" +
                 "    <Setter Property=\"Padding\" Value=\"10,0,28,0\"/>" +
                 "    <Setter Property=\"Cursor\" Value=\"Hand\"/>" +
@@ -192,13 +491,13 @@ namespace Sweeply
                 "            <ToggleButton x:Name=\"toggle\" Focusable=\"False\" IsChecked=\"{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}\" ClickMode=\"Press\">" +
                 "              <ToggleButton.Template>" +
                 "                <ControlTemplate TargetType=\"ToggleButton\">" +
-                "                  <Border x:Name=\"cbBd\" Background=\"#FFFFFF\" BorderBrush=\"#CBD5E1\" BorderThickness=\"1\" CornerRadius=\"7\">" +
-                "                    <Path Data=\"M 0,0 L 4.5,4.5 L 9,0\" Stroke=\"#64748B\" StrokeThickness=\"1.6\" StrokeStartLineCap=\"Round\" StrokeEndLineCap=\"Round\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,10,0\"/>" +
+                "                  <Border x:Name=\"cbBd\" Background=\"" + p.SecondaryBtnBg + "\" BorderBrush=\"" + p.SecondaryBtnBorder + "\" BorderThickness=\"1\" CornerRadius=\"7\">" +
+                "                    <Path Data=\"M 0,0 L 4.5,4.5 L 9,0\" Stroke=\"" + p.TextMuted + "\" StrokeThickness=\"1.6\" StrokeStartLineCap=\"Round\" StrokeEndLineCap=\"Round\" HorizontalAlignment=\"Right\" VerticalAlignment=\"Center\" Margin=\"0,0,10,0\"/>" +
                 "                  </Border>" +
                 "                  <ControlTemplate.Triggers>" +
                 "                    <Trigger Property=\"IsMouseOver\" Value=\"True\">" +
-                "                      <Setter TargetName=\"cbBd\" Property=\"BorderBrush\" Value=\"#94A3B8\"/>" +
-                "                      <Setter TargetName=\"cbBd\" Property=\"Background\" Value=\"#F8FAFC\"/>" +
+                "                      <Setter TargetName=\"cbBd\" Property=\"BorderBrush\" Value=\"" + p.Accent + "\"/>" +
+                "                      <Setter TargetName=\"cbBd\" Property=\"Background\" Value=\"" + p.HoverBg + "\"/>" +
                 "                    </Trigger>" +
                 "                  </ControlTemplate.Triggers>" +
                 "                </ControlTemplate>" +
@@ -206,8 +505,8 @@ namespace Sweeply
                 "            </ToggleButton>" +
                 "            <ContentPresenter IsHitTestVisible=\"False\" Content=\"{TemplateBinding SelectionBoxItem}\" VerticalAlignment=\"Center\" Margin=\"10,0,26,0\"/>" +
                 "            <Popup IsOpen=\"{TemplateBinding IsDropDownOpen}\" Placement=\"Bottom\" AllowsTransparency=\"True\" Focusable=\"False\" PopupAnimation=\"Slide\">" +
-                "              <Border Margin=\"0,4,0,8\" Background=\"#FFFFFF\" BorderBrush=\"#E2E8F0\" BorderThickness=\"1\" CornerRadius=\"8\" Padding=\"4\" MinWidth=\"{TemplateBinding ActualWidth}\">" +
-                "                <Border.Effect><DropShadowEffect BlurRadius=\"14\" ShadowDepth=\"3\" Opacity=\"0.12\" Color=\"#0F172A\"/></Border.Effect>" +
+                "              <Border Margin=\"0,4,0,8\" Background=\"" + p.SurfaceBg + "\" BorderBrush=\"" + p.Border + "\" BorderThickness=\"1\" CornerRadius=\"8\" Padding=\"4\" MinWidth=\"{TemplateBinding ActualWidth}\">" +
+                "                <Border.Effect><DropShadowEffect BlurRadius=\"16\" ShadowDepth=\"4\" Opacity=\"0.22\" Color=\"#000000\"/></Border.Effect>" +
                 "                <StackPanel IsItemsHost=\"True\"/>" +
                 "              </Border>" +
                 "            </Popup>" +
@@ -218,6 +517,7 @@ namespace Sweeply
                 "  </Style>" +
 
                 "  <Style TargetType=\"ComboBoxItem\">" +
+                "    <Setter Property=\"Foreground\" Value=\"" + p.TextPrimary + "\"/>" +
                 "    <Setter Property=\"Padding\" Value=\"10,7\"/>" +
                 "    <Setter Property=\"Cursor\" Value=\"Hand\"/>" +
                 "    <Setter Property=\"Template\">" +
@@ -228,10 +528,47 @@ namespace Sweeply
                 "          </Border>" +
                 "          <ControlTemplate.Triggers>" +
                 "            <Trigger Property=\"IsHighlighted\" Value=\"True\">" +
-                "              <Setter TargetName=\"cbiBd\" Property=\"Background\" Value=\"#F1F5F9\"/>" +
+                "              <Setter TargetName=\"cbiBd\" Property=\"Background\" Value=\"" + p.HoverBg + "\"/>" +
                 "            </Trigger>" +
                 "            <Trigger Property=\"IsSelected\" Value=\"True\">" +
-                "              <Setter TargetName=\"cbiBd\" Property=\"Background\" Value=\"#EFF6FF\"/>" +
+                "              <Setter TargetName=\"cbiBd\" Property=\"Background\" Value=\"" + p.SelectedBg + "\"/>" +
+                "            </Trigger>" +
+                "          </ControlTemplate.Triggers>" +
+                "        </ControlTemplate>" +
+                "      </Setter.Value>" +
+                "    </Setter>" +
+                "  </Style>" +
+
+                // Fluent ContextMenu
+                "  <Style TargetType=\"ContextMenu\">" +
+                "    <Setter Property=\"Background\" Value=\"" + p.SurfaceBg + "\"/>" +
+                "    <Setter Property=\"BorderBrush\" Value=\"" + p.Border + "\"/>" +
+                "    <Setter Property=\"Foreground\" Value=\"" + p.TextPrimary + "\"/>" +
+                "    <Setter Property=\"Template\">" +
+                "      <Setter.Value>" +
+                "        <ControlTemplate TargetType=\"ContextMenu\">" +
+                "          <Border Background=\"" + p.SurfaceBg + "\" BorderBrush=\"" + p.Border + "\" BorderThickness=\"1\" CornerRadius=\"8\" Padding=\"4\">" +
+                "            <Border.Effect><DropShadowEffect BlurRadius=\"14\" ShadowDepth=\"3\" Opacity=\"0.20\" Color=\"#000000\"/></Border.Effect>" +
+                "            <StackPanel IsItemsHost=\"True\"/>" +
+                "          </Border>" +
+                "        </ControlTemplate>" +
+                "      </Setter.Value>" +
+                "    </Setter>" +
+                "  </Style>" +
+
+                "  <Style TargetType=\"MenuItem\">" +
+                "    <Setter Property=\"Foreground\" Value=\"" + p.TextPrimary + "\"/>" +
+                "    <Setter Property=\"Padding\" Value=\"10,6\"/>" +
+                "    <Setter Property=\"Cursor\" Value=\"Hand\"/>" +
+                "    <Setter Property=\"Template\">" +
+                "      <Setter.Value>" +
+                "        <ControlTemplate TargetType=\"MenuItem\">" +
+                "          <Border x:Name=\"miBd\" Background=\"Transparent\" CornerRadius=\"5\" Padding=\"{TemplateBinding Padding}\">" +
+                "            <ContentPresenter ContentSource=\"Header\" VerticalAlignment=\"Center\"/>" +
+                "          </Border>" +
+                "          <ControlTemplate.Triggers>" +
+                "            <Trigger Property=\"IsHighlighted\" Value=\"True\">" +
+                "              <Setter TargetName=\"miBd\" Property=\"Background\" Value=\"" + p.HoverBg + "\"/>" +
                 "            </Trigger>" +
                 "          </ControlTemplate.Triggers>" +
                 "        </ControlTemplate>" +
@@ -244,7 +581,7 @@ namespace Sweeply
             return (ResourceDictionary)XamlReader.Parse(xaml);
         }
 
-        // Crisp 16x16 / 20x20 inline vector icon paths
+        // Crisp 16x16 inline vector icon paths
         public const string IconSearch = "M 7,1.5 A 5.5,5.5 0 1 0 7,12.5 A 5.5,5.5 0 1 0 7,1.5 Z M 11.2,11.2 L 14.5,14.5";
         public const string IconRefresh = "M 13.5,8 A 5.5,5.5 0 1 1 11.9,4.1 M 12.2,1.5 L 12.2,4.6 L 9.1,4.6";
         public const string IconFolder = "M 1.5,3.5 L 6,3.5 L 7.5,5.2 L 14.5,5.2 L 14.5,12.8 L 1.5,12.8 Z";
@@ -253,13 +590,16 @@ namespace Sweeply
         public const string IconSparkle = "M 8,1.5 L 9.6,6.4 L 14.5,8 L 9.6,9.6 L 8,14.5 L 6.4,9.6 L 1.5,8 L 6.4,6.4 Z";
         public const string IconWarning = "M 8,2 L 14.5,13.5 L 1.5,13.5 Z M 8,6.2 L 8,9.8 M 8,11.6 L 8,11.9";
         public const string IconCheck = "M 2.5,8.5 L 6.2,12.2 L 13.5,4.2";
-        public const string IconCopy = "M 5.5,5.5 L 13.5,5.5 L 13.5,13.5 L 5.5,13.5 Z M 3.5,10.5 L 2.5,10.5 L 2.5,2.5 L 10.5,2.5 L 10.5,3.5";
         public const string IconLock = "M 4,7.2 L 12,7.2 L 12,13.5 L 4,13.5 Z M 5.5,7.2 L 5.5,5 C 5.5,3.4 6.6,2.2 8,2.2 C 9.4,2.2 10.5,3.4 10.5,5 L 10.5,7.2";
+        public const string IconMoon = "M 13,9.8 A 5.5,5.5 0 1 1 6.2,3 A 4.4,4.4 0 0 0 13,9.8 Z";
+        public const string IconSun = "M 8,4.6 A 3.4,3.4 0 1 0 8,11.4 A 3.4,3.4 0 1 0 8,4.6 Z M 8,1.4 L 8,2.8 M 8,13.2 L 8,14.6 M 1.4,8 L 2.8,8 M 13.2,8 L 14.6,8 M 3.3,3.3 L 4.3,4.3 M 11.7,11.7 L 12.7,12.7 M 12.7,3.3 L 11.7,4.3 M 4.3,11.7 L 3.3,12.7";
+        public const string IconPower = "M 8,1.8 L 8,7.6 M 4.6,3.8 A 5.4,5.4 0 1 0 11.4,3.8";
+        public const string IconApps = "M 2,2 L 6.8,2 L 6.8,6.8 L 2,6.8 Z M 9.2,2 L 14,2 L 14,6.8 L 9.2,6.8 Z M 2,9.2 L 6.8,9.2 L 6.8,14 L 2,14 Z M 9.2,9.2 L 14,9.2 L 14,14 L 9.2,14 Z";
 
         public static UIElement CreateVectorIcon(string pathData, string strokeHex, double size, double strokeWidth)
         {
             Canvas c = new Canvas { Width = size, Height = size };
-            Path p = new Path
+            System.Windows.Shapes.Path p = new System.Windows.Shapes.Path
             {
                 Data = Geometry.Parse(pathData),
                 Stroke = UiFactory.Brush(strokeHex),
@@ -286,7 +626,7 @@ namespace Sweeply
                 {
                     BlurRadius = 10,
                     ShadowDepth = 2,
-                    Opacity = 0.22,
+                    Opacity = 0.24,
                     Color = (Color)ColorConverter.ConvertFromString("#0284C7")
                 }
             };
@@ -303,8 +643,7 @@ namespace Sweeply
 
             Viewbox vb = new Viewbox { Width = size * 0.68, Height = size * 0.68 };
             Canvas cv = new Canvas { Width = 24, Height = 24 };
-            // Sweeping arc
-            cv.Children.Add(new Path
+            cv.Children.Add(new System.Windows.Shapes.Path
             {
                 Data = Geometry.Parse("M 4,17.5 C 9.5,20.5 16.5,14.5 19.5,6"),
                 Stroke = Brushes.White,
@@ -312,8 +651,7 @@ namespace Sweeply
                 StrokeStartLineCap = PenLineCap.Round,
                 StrokeEndLineCap = PenLineCap.Round
             });
-            // Secondary subtle trail
-            cv.Children.Add(new Path
+            cv.Children.Add(new System.Windows.Shapes.Path
             {
                 Data = Geometry.Parse("M 8,20 C 13,20.8 18,17.2 20.2,12"),
                 Stroke = new SolidColorBrush(Color.FromArgb(165, 255, 255, 255)),
@@ -321,13 +659,11 @@ namespace Sweeply
                 StrokeStartLineCap = PenLineCap.Round,
                 StrokeEndLineCap = PenLineCap.Round
             });
-            // Sparkle star
-            cv.Children.Add(new Path
+            cv.Children.Add(new System.Windows.Shapes.Path
             {
                 Data = Geometry.Parse("M 7.5,3 L 8.8,6.2 L 12,7.5 L 8.8,8.8 L 7.5,12 L 6.2,8.8 L 3,7.5 L 6.2,6.2 Z"),
                 Fill = Brushes.White
             });
-            // Tiny dot
             Ellipse dot = new Ellipse { Width = 2.6, Height = 2.6, Fill = new SolidColorBrush(Color.FromArgb(215, 255, 255, 255)) };
             Canvas.SetLeft(dot, 12.2);
             Canvas.SetTop(dot, 4.0);
@@ -342,18 +678,21 @@ namespace Sweeply
         {
             return new DropShadowEffect
             {
-                BlurRadius = 14,
+                BlurRadius = IsDark ? 18 : 14,
                 ShadowDepth = 2,
                 Direction = 270,
-                Opacity = 0.045,
-                Color = (Color)ColorConverter.ConvertFromString("#0F172A")
+                Opacity = Palette.ShadowOpacity,
+                Color = (Color)ColorConverter.ConvertFromString(Palette.ShadowColor)
             };
         }
 
         public static string GetPastelColorForName(string name, out string fgHex)
         {
-            string[] bgs = new string[] { "#DBEAFE", "#E0E7FF", "#FCE7F3", "#DCFCE7", "#FEF3C7", "#CCFBF1", "#F3E8FF", "#FFE4E6" };
-            string[] fgs = new string[] { "#1D4ED8", "#4338CA", "#BE185D", "#15803D", "#B45309", "#0F766E", "#7E22CE", "#BE123C" };
+            string[] lightBgs = new string[] { "#DBEAFE", "#E0E7FF", "#FCE7F3", "#DCFCE7", "#FEF3C7", "#CCFBF1", "#F3E8FF", "#FFE4E6" };
+            string[] lightFgs = new string[] { "#1D4ED8", "#4338CA", "#BE185D", "#15803D", "#B45309", "#0F766E", "#7E22CE", "#BE123C" };
+            string[] darkBgs = new string[] { "#1B2E4B", "#23254D", "#401C32", "#143425", "#3B2B12", "#123433", "#2E1C42", "#401B24" };
+            string[] darkFgs = new string[] { "#60A5FA", "#818CF8", "#F472B6", "#4ADE80", "#FBBF24", "#2DD4BF", "#C084FC", "#FB7185" };
+
             int hash = 0;
             if (!string.IsNullOrEmpty(name))
             {
@@ -362,9 +701,14 @@ namespace Sweeply
                     hash = (hash * 31 + name[i]) & 0x7FFFFFFF;
                 }
             }
-            int idx = hash % bgs.Length;
-            fgHex = fgs[idx];
-            return bgs[idx];
+            int idx = hash % lightBgs.Length;
+            if (IsDark)
+            {
+                fgHex = darkFgs[idx];
+                return darkBgs[idx];
+            }
+            fgHex = lightFgs[idx];
+            return lightBgs[idx];
         }
     }
 }

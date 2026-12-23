@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Windows;
 
 namespace Sweeply
@@ -8,13 +9,19 @@ namespace Sweeply
         [STAThread]
         public static int Main(string[] args)
         {
-            // Headless elevated worker mode (invoked via single UAC prompt for HKLM / admin cleanup)
+            // Headless elevated worker for HKLM / admin remnant cleanup
             if (args != null && args.Length >= 2 && string.Equals(args[0], "--elevated-clean", StringComparison.OrdinalIgnoreCase))
             {
                 return CleanupEngine.RunElevatedWorker(args[1]);
             }
 
-            // Headless read-only self-test mode (for build verification)
+            // Headless elevated worker for HKLM / common startup toggle & delete
+            if (args != null && args.Length >= 2 && string.Equals(args[0], "--elevated-startup", StringComparison.OrdinalIgnoreCase))
+            {
+                return StartupManager.RunElevatedStartupWorker(args[1]);
+            }
+
+            // Headless read-only self-test mode
             if (args != null && args.Length >= 1 && string.Equals(args[0], "--self-test", StringComparison.OrdinalIgnoreCase))
             {
                 return RunSelfTest(args.Length >= 2 ? args[1] : null);
@@ -33,13 +40,15 @@ namespace Sweeply
             System.Text.StringBuilder sb = new System.Text.StringBuilder();
             try
             {
-                var desktop = RegistryScanner.ScanDesktopApps();
-                var appx = AppxScanner.ScanAppxPackages();
+                List<InstalledApp> desktop = RegistryScanner.ScanDesktopApps();
+                List<InstalledApp> appx = AppxScanner.ScanAppxPackages();
+                List<StartupItem> startups = StartupManager.ScanStartupItems();
 
-                int broken = 0;
+                int broken = 0, hidden = 0;
                 for (int i = 0; i < desktop.Count; i++)
                 {
                     if (desktop[i].IsBroken) broken++;
+                    if (desktop[i].IsHiddenComponent) hidden++;
                 }
 
                 int inbox = 0, store = 0, protectedCnt = 0;
@@ -50,6 +59,13 @@ namespace Sweeply
                     if (appx[i].IsSystemProtected) protectedCnt++;
                 }
 
+                int enabledStartups = 0, missingStartups = 0;
+                for (int i = 0; i < startups.Count; i++)
+                {
+                    if (startups[i].IsEnabled) enabledStartups++;
+                    if (startups[i].IsTargetMissing) missingStartups++;
+                }
+
                 bool safetyOk =
                     !RemnantScanner.IsSafeRemovableAppDir(@"C:\") &&
                     !RemnantScanner.IsSafeRemovableAppDir(@"C:\Windows") &&
@@ -58,33 +74,40 @@ namespace Sweeply
                     RemnantScanner.IsSafeRemovableAppDir(@"C:\AiPyPro");
 
                 sb.AppendLine("SELF_TEST: PASS");
-                sb.AppendLine(string.Format("DesktopApps: {0} (Broken: {1})", desktop.Count, broken));
-                sb.AppendLine(string.Format("AppxApps: {0} (WindowsInbox: {1}, Store: {2}, Protected: {3})", appx.Count, inbox, store, protectedCnt));
-                sb.AppendLine(string.Format("SafetyGuardOk: {0}", safetyOk));
-
-                for (int i = 0; i < desktop.Count && i < 200; i++)
+                sb.AppendLine(string.Format("DesktopApps: {0} (Broken: {1}, HiddenComponents: {2})", desktop.Count, broken, hidden));
+                for (int i = 0; i < desktop.Count; i++)
                 {
-                    if (desktop[i].IsBroken)
+                    if (desktop[i].IsHiddenComponent)
                     {
-                        sb.AppendLine("  BrokenSample: " + desktop[i].DisplayName + " | " + desktop[i].BrokenReason);
+                        sb.AppendLine("  Hidden: " + desktop[i].DisplayName + " (" + desktop[i].Version + ")");
                     }
                 }
-
-                if (desktop.Count > 0)
+                sb.AppendLine(string.Format("AppxApps: {0} (WindowsInbox: {1}, Store: {2}, Protected: {3})", appx.Count, inbox, store, protectedCnt));
+                sb.AppendLine(string.Format("StartupItems: {0} (Enabled: {1}, MissingTarget: {2})", startups.Count, enabledStartups, missingStartups));
+                for (int i = 0; i < startups.Count; i++)
                 {
-                    var remnants = RemnantScanner.ScanRemnants(desktop[0]);
-                    sb.AppendLine(string.Format("RemnantScanSample ({0}): {1} items", desktop[0].DisplayName, remnants.Count));
+                    sb.AppendLine(string.Format("  Startup: {0} | {1} | Dup={2}",
+                        startups[i].DisplayName, startups[i].Subtitle, startups[i].IsDuplicate));
                 }
+                sb.AppendLine(string.Format("SafetyGuardOk: {0}", safetyOk));
 
-                // Verify Global Fluent ResourceDictionary, MainWindow, and RemnantDialog instantiate cleanly
-                ResourceDictionary resDict = FluentTheme.CreateGlobalResources();
-                MainWindow testWin = new MainWindow();
-                testWin.Resources.MergedDictionaries.Add(resDict);
-                RemnantDialog testDlg = new RemnantDialog(desktop.Count > 0 ? desktop[0] : null, new System.Collections.Generic.List<RemnantItem>());
-                testDlg.Resources.MergedDictionaries.Add(resDict);
-                sb.AppendLine("WpfFluentUI: OK (" + testWin.Title + ")");
-                testDlg.Close();
-                testWin.Close();
+                // Verify both Light and Dark themes construct MainWindow & RemnantDialog cleanly
+                FluentTheme.SetTheme(false, false);
+                ResourceDictionary lightRes = FluentTheme.CreateGlobalResources();
+                MainWindow lightWin = new MainWindow();
+                lightWin.Resources.MergedDictionaries.Add(lightRes);
+                lightWin.Close();
+
+                FluentTheme.SetTheme(true, false);
+                ResourceDictionary darkRes = FluentTheme.CreateGlobalResources();
+                MainWindow darkWin = new MainWindow();
+                darkWin.Resources.MergedDictionaries.Add(darkRes);
+                RemnantDialog darkDlg = new RemnantDialog(desktop.Count > 0 ? desktop[0] : null, new List<RemnantItem>());
+                darkDlg.Resources.MergedDictionaries.Add(darkRes);
+                darkDlg.Close();
+                darkWin.Close();
+
+                sb.AppendLine("WpfLightAndDarkUI: OK");
 
                 if (!string.IsNullOrEmpty(outFile))
                 {

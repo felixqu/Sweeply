@@ -32,6 +32,15 @@ namespace Sweeply
         UserData
     }
 
+    public enum StartupSource
+    {
+        RegistryCurrentUser,
+        RegistryLocalMachine64,
+        RegistryLocalMachine32,
+        UserStartupFolder,
+        CommonStartupFolder
+    }
+
     public class InstalledApp : INotifyPropertyChanged
     {
         private ImageSource _iconImage;
@@ -50,15 +59,16 @@ namespace Sweeply
         public string CategoryBadge { get; set; }
         public string BrokenReason { get; set; }
         public bool IsBroken { get; set; }
+        public bool IsHiddenComponent { get; set; }
         public bool IsAppx { get; set; }
         public bool IsWindowsInbox { get; set; }
         public bool NonRemovable { get; set; }
         public bool IsSystemProtected { get; set; }
 
         // Desktop / Registry metadata
-        public string RegistryHiveLabel { get; set; }   // HKLM64, HKLM32, HKCU
-        public string RegistryKeyPath { get; set; }     // e.g. HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\...
-        public string RegistrySubKeyName { get; set; }  // Leaf key name (often GUID or app name)
+        public string RegistryHiveLabel { get; set; }
+        public string RegistryKeyPath { get; set; }
+        public string RegistrySubKeyName { get; set; }
         public bool IsWow6432 { get; set; }
         public bool IsCurrentUser { get; set; }
         public string InstallLocation { get; set; }
@@ -87,7 +97,7 @@ namespace Sweeply
         {
             get
             {
-                if (IsBroken) return "#FEF3C7";
+                if (IsBroken) return FluentTheme.IsDark ? "#3D2B10" : "#FEF3C7";
                 string fg;
                 return FluentTheme.GetPastelColorForName(DisplayName, out fg);
             }
@@ -97,7 +107,7 @@ namespace Sweeply
         {
             get
             {
-                if (IsBroken) return "#B45309";
+                if (IsBroken) return FluentTheme.IsDark ? "#FBBF24" : "#B45309";
                 string fg;
                 FluentTheme.GetPastelColorForName(DisplayName, out fg);
                 return fg;
@@ -139,6 +149,10 @@ namespace Sweeply
                 {
                     return pub + "  ·  系统核心组件（已保护）";
                 }
+                if (IsHiddenComponent)
+                {
+                    return pub + "  ·  Windows 设置隐藏的后台伴生组件";
+                }
                 return pub;
             }
         }
@@ -165,6 +179,167 @@ namespace Sweeply
         }
     }
 
+    public class StartupItem : INotifyPropertyChanged
+    {
+        private ImageSource _iconImage;
+        private bool _isEnabled;
+        private bool _iconLoaded;
+
+        public string Id { get; set; }
+        public string Name { get; set; }             // Registry value name or shortcut filename
+        public string DisplayName { get; set; }
+        public string Publisher { get; set; }
+        public string Command { get; set; }
+        public string ExecutablePath { get; set; }
+        public string LocationPath { get; set; }     // Full registry key path or folder file path
+        public StartupSource Source { get; set; }
+        public string SourceLabel { get; set; }
+        public bool RequiresAdmin { get; set; }
+        public bool IsTargetMissing { get; set; }
+        public bool IsDuplicate { get; set; }
+        public string DuplicateHint { get; set; }
+        public string ExecutableFileName { get; set; }
+
+        public bool IsEnabled
+        {
+            get { return _isEnabled; }
+            set
+            {
+                if (_isEnabled != value)
+                {
+                    _isEnabled = value;
+                    OnPropertyChanged("IsEnabled");
+                    OnPropertyChanged("StatusLabel");
+                }
+            }
+        }
+
+        public string StatusLabel
+        {
+            get
+            {
+                if (IsTargetMissing) return "目标丢失";
+                return IsEnabled ? "已启用" : "已禁用";
+            }
+        }
+
+        public string Subtitle
+        {
+            get
+            {
+                if (IsTargetMissing)
+                {
+                    return "找不到启动目标文件 · " + (string.IsNullOrWhiteSpace(ExecutablePath) ? Command : ExecutablePath);
+                }
+                List<string> parts = new List<string>();
+                if (!string.IsNullOrWhiteSpace(ExecutableFileName))
+                {
+                    parts.Add(ExecutableFileName);
+                }
+                if (!string.IsNullOrWhiteSpace(Name) &&
+                    !string.Equals(Name, ExecutableFileName, StringComparison.OrdinalIgnoreCase) &&
+                    (string.IsNullOrWhiteSpace(DisplayName) ||
+                     DisplayName.IndexOf(Name, StringComparison.OrdinalIgnoreCase) < 0))
+                {
+                    parts.Add("键名: " + Name);
+                }
+                if (!string.IsNullOrWhiteSpace(Publisher))
+                {
+                    parts.Add(Publisher);
+                }
+                if (parts.Count == 0)
+                {
+                    parts.Add(SourceLabel);
+                }
+                return string.Join("  ·  ", parts.ToArray());
+            }
+        }
+
+        public string Monogram
+        {
+            get
+            {
+                string src = !string.IsNullOrWhiteSpace(DisplayName) ? DisplayName : Name;
+                if (string.IsNullOrWhiteSpace(src)) return "S";
+                return src.Trim().Substring(0, 1).ToUpperInvariant();
+            }
+        }
+
+        public string MonogramBg
+        {
+            get
+            {
+                if (IsTargetMissing) return FluentTheme.IsDark ? "#3D2B10" : "#FEF3C7";
+                string fg;
+                return FluentTheme.GetPastelColorForName(DisplayName ?? Name, out fg);
+            }
+        }
+
+        public string MonogramFg
+        {
+            get
+            {
+                if (IsTargetMissing) return FluentTheme.IsDark ? "#FBBF24" : "#B45309";
+                string fg;
+                FluentTheme.GetPastelColorForName(DisplayName ?? Name, out fg);
+                return fg;
+            }
+        }
+
+        public bool IconLoaded
+        {
+            get { return _iconLoaded; }
+            set { _iconLoaded = value; }
+        }
+
+        public ImageSource IconImage
+        {
+            get { return _iconImage; }
+            set
+            {
+                _iconImage = value;
+                OnPropertyChanged("IconImage");
+                OnPropertyChanged("HasIcon");
+            }
+        }
+
+        public bool HasIcon
+        {
+            get { return _iconImage != null; }
+        }
+
+        public event PropertyChangedEventHandler PropertyChanged;
+
+        protected void OnPropertyChanged(string name)
+        {
+            PropertyChangedEventHandler handler = PropertyChanged;
+            if (handler != null)
+            {
+                handler(this, new PropertyChangedEventArgs(name));
+            }
+        }
+    }
+
+    public class StartupActionPlan
+    {
+        public string Action { get; set; }        // "Toggle" or "Delete"
+        public string Source { get; set; }
+        public string Name { get; set; }
+        public string LocationPath { get; set; }
+        public bool Enable { get; set; }
+        public bool UseRecycleBin { get; set; }
+        public bool BackupRegistry { get; set; }
+        public string BackupDir { get; set; }
+        public string ResultPath { get; set; }
+    }
+
+    public class StartupActionResult
+    {
+        public bool Success { get; set; }
+        public string Message { get; set; }
+        public string BackupDir { get; set; }
+    }
+
     public class RemnantItem : INotifyPropertyChanged
     {
         private bool _isSelected;
@@ -187,7 +362,7 @@ namespace Sweeply
         public string KindLabel { get; set; }
         public string RiskLabel { get; set; }
         public string Path { get; set; }
-        public string ValueName { get; set; }       // Used for RegistryValue / StartupEntry / PathEntry
+        public string ValueName { get; set; }
         public string Detail { get; set; }
         public bool RequiresAdmin { get; set; }
         public bool IsWow6432 { get; set; }

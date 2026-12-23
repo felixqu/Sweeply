@@ -61,7 +61,14 @@ namespace Sweeply
                                 if (sub == null) continue;
 
                                 string displayName = GetString(sub, "DisplayName");
-                                if (string.IsNullOrWhiteSpace(displayName)) continue;
+                                string uninstallStr = GetString(sub, "UninstallString");
+                                string quietUninstallStr = GetString(sub, "QuietUninstallString");
+                                string installLoc = NormalizeDirPath(GetString(sub, "InstallLocation"));
+                                string displayIcon = GetString(sub, "DisplayIcon");
+                                string publisher = GetString(sub, "Publisher");
+                                string version = GetString(sub, "DisplayVersion");
+                                string installDateRaw = GetString(sub, "InstallDate");
+                                long sizeKb = GetLong(sub, "EstimatedSize");
 
                                 // Skip hidden system components and Windows updates
                                 int sysComp = GetInt(sub, "SystemComponent");
@@ -77,19 +84,28 @@ namespace Sweeply
                                     if (rt == "update" || rt == "hotfix" || rt == "security update") continue;
                                 }
 
-                                string uninstallStr = GetString(sub, "UninstallString");
-                                string quietUninstallStr = GetString(sub, "QuietUninstallString");
-                                string installLoc = NormalizeDirPath(GetString(sub, "InstallLocation"));
-                                string displayIcon = GetString(sub, "DisplayIcon");
-                                string publisher = GetString(sub, "Publisher");
-                                string version = GetString(sub, "DisplayVersion");
-                                string installDateRaw = GetString(sub, "InstallDate");
-                                long sizeKb = GetLong(sub, "EstimatedSize");
-
                                 // Skip entries with no uninstall string AND no install location AND no icon
                                 if (string.IsNullOrWhiteSpace(uninstallStr) && string.IsNullOrWhiteSpace(quietUninstallStr) && string.IsNullOrWhiteSpace(installLoc))
                                 {
                                     continue;
+                                }
+
+                                // Detect hidden companion components (e.g. Adobe CCX Process / CoreSync / CC Library
+                                // that intentionally leave DisplayName blank so Windows Settings hides them)
+                                bool isHiddenComponent = false;
+                                if (string.IsNullOrWhiteSpace(displayName))
+                                {
+                                    string inferredName;
+                                    string inferredPub;
+                                    string inferredVer;
+                                    if (!TryInferHiddenComponent(subName, uninstallStr, quietUninstallStr, publisher, version, out inferredName, out inferredPub, out inferredVer))
+                                    {
+                                        continue;
+                                    }
+                                    displayName = inferredName;
+                                    if (string.IsNullOrWhiteSpace(publisher)) publisher = inferredPub;
+                                    if (string.IsNullOrWhiteSpace(version)) version = inferredVer;
+                                    isHiddenComponent = true;
                                 }
 
                                 string fullRegPath = BuildFullRegistryPath(isCurrentUser, isWow6432, subName);
@@ -128,9 +144,10 @@ namespace Sweeply
                                 app.QuietUninstallString = quietUninstallStr ?? string.Empty;
                                 app.DisplayIcon = displayIcon ?? string.Empty;
                                 app.IsBroken = isBroken;
+                                app.IsHiddenComponent = isHiddenComponent;
                                 app.BrokenReason = brokenReason;
                                 app.Category = isBroken ? AppCategory.Broken : AppCategory.Desktop;
-                                app.CategoryBadge = isBroken ? "失效残留" : "桌面应用";
+                                app.CategoryBadge = isBroken ? "失效残留" : (isHiddenComponent ? "隐藏组件" : "桌面应用");
 
                                 results.Add(app);
                             }
@@ -144,6 +161,63 @@ namespace Sweeply
             catch
             {
             }
+        }
+
+        private static bool TryInferHiddenComponent(
+            string subName,
+            string uninstallStr,
+            string quietUninstallStr,
+            string existingPub,
+            string existingVer,
+            out string displayName,
+            out string publisher,
+            out string version)
+        {
+            displayName = string.Empty;
+            publisher = existingPub ?? string.Empty;
+            version = existingVer ?? string.Empty;
+
+            string cmd = !string.IsNullOrWhiteSpace(uninstallStr) ? uninstallStr : quietUninstallStr;
+            if (string.IsNullOrWhiteSpace(cmd)) return false;
+
+            // Skip generic Windows / MSI system stubs without explicit product metadata
+            string exe = ExtractExecutablePath(cmd);
+            string exeName = string.IsNullOrWhiteSpace(exe) ? string.Empty : Path.GetFileName(exe);
+            if (RunnerExecutables.Contains(exeName)) return false;
+
+            // Extract --productName="..." (Adobe HDBox and similar suite installers)
+            Match pm = Regex.Match(cmd, @"--productName=""([^""]+)""", RegexOptions.IgnoreCase);
+            if (!pm.Success) pm = Regex.Match(cmd, @"--productName=([^\s]+)", RegexOptions.IgnoreCase);
+            if (pm.Success)
+            {
+                displayName = pm.Groups[1].Value.Trim();
+            }
+
+            Match vm = Regex.Match(cmd, @"--productVersion=([^\s""]+)", RegexOptions.IgnoreCase);
+            if (vm.Success && string.IsNullOrWhiteSpace(version))
+            {
+                version = vm.Groups[1].Value.Trim();
+            }
+
+            // Fallback: use non-GUID subkey name when uninstaller points to a real third-party path outside Windows dir
+            if (string.IsNullOrWhiteSpace(displayName))
+            {
+                if (LooksLikeGuid(subName) || string.IsNullOrWhiteSpace(exe) || !Path.IsPathRooted(exe)) return false;
+                if (exe.StartsWith(@"C:\Windows\", StringComparison.OrdinalIgnoreCase)) return false;
+                displayName = subName.Trim();
+            }
+
+            // Infer well-known suite publisher prefix when omitted
+            if (cmd.IndexOf(@"\Adobe\", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                if (string.IsNullOrWhiteSpace(publisher)) publisher = "Adobe";
+                if (displayName.IndexOf("Adobe", StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    displayName = "Adobe " + displayName;
+                }
+            }
+
+            return !string.IsNullOrWhiteSpace(displayName);
         }
 
         private static string BuildFullRegistryPath(bool isCurrentUser, bool isWow6432, string subName)

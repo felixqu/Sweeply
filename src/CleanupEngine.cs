@@ -92,6 +92,9 @@ namespace Sweeply
 
             try
             {
+                // Snapshot existing temp uninstaller PIDs (NSIS Au_.exe / Inno _iu*.tmp) before launching
+                HashSet<int> existingHelperPids = SnapshotTempUninstallerPids();
+
                 ProcessStartInfo psi = new ProcessStartInfo();
                 psi.FileName = exe;
                 psi.Arguments = args;
@@ -101,6 +104,7 @@ namespace Sweeply
                     psi.WorkingDirectory = Path.GetDirectoryName(exe);
                 }
 
+                Stopwatch sw = Stopwatch.StartNew();
                 using (Process proc = Process.Start(psi))
                 {
                     if (proc != null)
@@ -108,6 +112,16 @@ namespace Sweeply
                         proc.WaitForExit();
                     }
                 }
+                sw.Stop();
+
+                // Many NSIS / Inno Setup / Electron uninstallers copy themselves to %TEMP% and exit the parent immediately.
+                // If parent exited quickly (< 4s), wait for any newly spawned temp uninstaller child process to finish.
+                if (sw.ElapsedMilliseconds < 4000)
+                {
+                    System.Threading.Thread.Sleep(600);
+                    WaitForNewTempUninstallers(existingHelperPids);
+                }
+
                 return true;
             }
             catch (System.ComponentModel.Win32Exception ex)
@@ -675,6 +689,67 @@ namespace Sweeply
             catch
             {
             }
+        }
+
+        private static HashSet<int> SnapshotTempUninstallerPids()
+        {
+            HashSet<int> pids = new HashSet<int>();
+            try
+            {
+                Process[] all = Process.GetProcesses();
+                for (int i = 0; i < all.Length; i++)
+                {
+                    try
+                    {
+                        if (IsLikelyTempUninstaller(all[i].ProcessName))
+                        {
+                            pids.Add(all[i].Id);
+                        }
+                    }
+                    catch { }
+                    finally { all[i].Dispose(); }
+                }
+            }
+            catch { }
+            return pids;
+        }
+
+        private static void WaitForNewTempUninstallers(HashSet<int> existingPids)
+        {
+            try
+            {
+                List<Process> spawned = new List<Process>();
+                Process[] all = Process.GetProcesses();
+                for (int i = 0; i < all.Length; i++)
+                {
+                    bool keep = false;
+                    try
+                    {
+                        if (!existingPids.Contains(all[i].Id) && IsLikelyTempUninstaller(all[i].ProcessName))
+                        {
+                            spawned.Add(all[i]);
+                            keep = true;
+                        }
+                    }
+                    catch { }
+                    if (!keep) all[i].Dispose();
+                }
+
+                for (int i = 0; i < spawned.Count; i++)
+                {
+                    try { spawned[i].WaitForExit(); } catch { }
+                    finally { spawned[i].Dispose(); }
+                }
+            }
+            catch { }
+        }
+
+        private static bool IsLikelyTempUninstaller(string procName)
+        {
+            if (string.IsNullOrWhiteSpace(procName)) return false;
+            string n = procName.ToLowerInvariant();
+            return n == "au_" || n.StartsWith("au_") || n.StartsWith("_iu") ||
+                   n.StartsWith("un_") || n.StartsWith("unins") || n.StartsWith("~nsu");
         }
 
         private static void ClearAttributesRecursive(string dir)

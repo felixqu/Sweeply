@@ -74,6 +74,26 @@ namespace Sweeply
             return null;
         }
 
+        public static ImageSource LoadStartupIcon(StartupItem item)
+        {
+            if (item == null) return null;
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(item.ExecutablePath) && File.Exists(item.ExecutablePath))
+                {
+                    ImageSource src = ExtractFromFile(item.ExecutablePath, 0);
+                    if (src != null) return src;
+                }
+                if (!string.IsNullOrWhiteSpace(item.LocationPath) && File.Exists(item.LocationPath))
+                {
+                    ImageSource src = ExtractFromFile(item.LocationPath, 0);
+                    if (src != null) return src;
+                }
+            }
+            catch { }
+            return null;
+        }
+
         private static ImageSource LoadImageFile(string path)
         {
             try

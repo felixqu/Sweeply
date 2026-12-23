@@ -20,6 +20,7 @@ $sources = @(
     (Join-Path $srcDir 'RegistryScanner.cs'),
     (Join-Path $srcDir 'AppxScanner.cs'),
     (Join-Path $srcDir 'RemnantScanner.cs'),
+    (Join-Path $srcDir 'StartupManager.cs'),
     (Join-Path $srcDir 'CleanupEngine.cs'),
     (Join-Path $srcDir 'RemnantDialog.cs'),
     (Join-Path $srcDir 'MainWindow.cs'),

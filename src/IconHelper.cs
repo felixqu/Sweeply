@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -17,6 +18,10 @@ namespace Sweeply
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool DestroyIcon(IntPtr hIcon);
 
+        // Thread-safe frozen ImageSource cache keyed by resolved path + index (makes refreshes near-instant)
+        private static readonly ConcurrentDictionary<string, ImageSource> Cache =
+            new ConcurrentDictionary<string, ImageSource>(StringComparer.OrdinalIgnoreCase);
+
         public static ImageSource LoadAppIcon(InstalledApp app)
         {
             if (app == null) return null;
@@ -25,7 +30,7 @@ namespace Sweeply
             {
                 if (app.IsAppx && !string.IsNullOrWhiteSpace(app.AppxLogoPath) && File.Exists(app.AppxLogoPath))
                 {
-                    return LoadImageFile(app.AppxLogoPath);
+                    return GetOrLoadImageFile(app.AppxLogoPath);
                 }
 
                 // 1. Try DisplayIcon
@@ -44,7 +49,7 @@ namespace Sweeply
                         string fileName = Path.GetFileName(exe).ToLowerInvariant();
                         if (fileName != "msiexec.exe" && fileName != "rundll32.exe" && fileName != "cmd.exe")
                         {
-                            ImageSource src = ExtractFromFile(exe, 0);
+                            ImageSource src = GetOrExtractFromFile(exe, 0);
                             if (src != null) return src;
                         }
                     }
@@ -60,16 +65,14 @@ namespace Sweeply
                         {
                             string fn = Path.GetFileName(exes[i]).ToLowerInvariant();
                             if (fn.Contains("unins") || fn.Contains("update") || fn.Contains("crash")) continue;
-                            ImageSource src = ExtractFromFile(exes[i], 0);
+                            ImageSource src = GetOrExtractFromFile(exes[i], 0);
                             if (src != null) return src;
                         }
                     }
                     catch { }
                 }
             }
-            catch
-            {
-            }
+            catch { }
 
             return null;
         }
@@ -81,17 +84,39 @@ namespace Sweeply
             {
                 if (!string.IsNullOrWhiteSpace(item.ExecutablePath) && File.Exists(item.ExecutablePath))
                 {
-                    ImageSource src = ExtractFromFile(item.ExecutablePath, 0);
+                    ImageSource src = GetOrExtractFromFile(item.ExecutablePath, 0);
                     if (src != null) return src;
                 }
                 if (!string.IsNullOrWhiteSpace(item.LocationPath) && File.Exists(item.LocationPath))
                 {
-                    ImageSource src = ExtractFromFile(item.LocationPath, 0);
+                    ImageSource src = GetOrExtractFromFile(item.LocationPath, 0);
                     if (src != null) return src;
                 }
             }
             catch { }
             return null;
+        }
+
+        private static ImageSource GetOrLoadImageFile(string path)
+        {
+            string key = "IMG|" + path;
+            ImageSource cached;
+            if (Cache.TryGetValue(key, out cached)) return cached;
+
+            ImageSource loaded = LoadImageFile(path);
+            Cache.TryAdd(key, loaded);
+            return loaded;
+        }
+
+        private static ImageSource GetOrExtractFromFile(string filePath, int iconIndex)
+        {
+            string key = "ICO|" + filePath + "|" + iconIndex;
+            ImageSource cached;
+            if (Cache.TryGetValue(key, out cached)) return cached;
+
+            ImageSource loaded = ExtractFromFile(filePath, iconIndex);
+            Cache.TryAdd(key, loaded);
+            return loaded;
         }
 
         private static ImageSource LoadImageFile(string path)
@@ -101,7 +126,7 @@ namespace Sweeply
                 BitmapImage bmp = new BitmapImage();
                 bmp.BeginInit();
                 bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.DecodePixelWidth = 36;
+                bmp.DecodePixelWidth = 40;
                 bmp.UriSource = new Uri(path, UriKind.Absolute);
                 bmp.EndInit();
                 bmp.Freeze();
@@ -119,7 +144,6 @@ namespace Sweeply
             int iconIndex = 0;
             string path = raw;
 
-            // Handle "C:\path\app.exe,0" or C:\path\app.exe,-101
             int commaIdx = raw.LastIndexOf(',');
             if (commaIdx > 0)
             {
@@ -138,10 +162,10 @@ namespace Sweeply
             string ext = Path.GetExtension(path).ToLowerInvariant();
             if (ext == ".png" || ext == ".jpg" || ext == ".jpeg" || ext == ".bmp")
             {
-                return LoadImageFile(path);
+                return GetOrLoadImageFile(path);
             }
 
-            return ExtractFromFile(path, iconIndex);
+            return GetOrExtractFromFile(path, iconIndex);
         }
 
         private static ImageSource ExtractFromFile(string filePath, int iconIndex)
@@ -157,14 +181,12 @@ namespace Sweeply
                     BitmapSource bs = Imaging.CreateBitmapSourceFromHIcon(
                         hIcon,
                         Int32Rect.Empty,
-                        BitmapSizeOptions.FromWidthAndHeight(32, 32));
+                        BitmapSizeOptions.FromWidthAndHeight(36, 36));
                     bs.Freeze();
                     return bs;
                 }
             }
-            catch
-            {
-            }
+            catch { }
             finally
             {
                 if (large[0] != IntPtr.Zero) DestroyIcon(large[0]);
@@ -180,15 +202,13 @@ namespace Sweeply
                         BitmapSource bs = Imaging.CreateBitmapSourceFromHIcon(
                             ico.Handle,
                             Int32Rect.Empty,
-                            BitmapSizeOptions.FromWidthAndHeight(32, 32));
+                            BitmapSizeOptions.FromWidthAndHeight(36, 36));
                         bs.Freeze();
                         return bs;
                     }
                 }
             }
-            catch
-            {
-            }
+            catch { }
 
             return null;
         }

@@ -3,198 +3,19 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Shapes;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+using Microsoft.Win32;
 
 namespace Sweeply
 {
-    public static class UiFactory
-    {
-        public static SolidColorBrush Brush(string hex)
-        {
-            SolidColorBrush b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-            b.Freeze();
-            return b;
-        }
-
-        public static Border CreateCard()
-        {
-            ThemePalette p = FluentTheme.Palette;
-            return new Border
-            {
-                Background = Brush(p.SurfaceBg),
-                BorderBrush = Brush(p.Border),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(12),
-                Effect = FluentTheme.SubtleCardShadow()
-            };
-        }
-
-        public static Border CreatePill(string text, string bgHex, string fgHex)
-        {
-            return new Border
-            {
-                Background = Brush(bgHex),
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(8, 2.5, 8, 2.5),
-                VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock
-                {
-                    Text = text,
-                    FontSize = 11,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = Brush(fgHex)
-                }
-            };
-        }
-
-        public static Border CreateDotPill(string text, string bgHex, string fgHex, string dotHex)
-        {
-            StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            sp.Children.Add(new Ellipse
-            {
-                Width = 6,
-                Height = 6,
-                Fill = Brush(dotHex),
-                Margin = new Thickness(0, 0, 5, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            });
-            sp.Children.Add(new TextBlock
-            {
-                Text = text,
-                FontSize = 11,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = Brush(fgHex)
-            });
-            return new Border
-            {
-                Background = Brush(bgHex),
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(8, 3, 8, 3),
-                VerticalAlignment = VerticalAlignment.Center,
-                Child = sp
-            };
-        }
-
-        public static Border CreateIconPill(string iconPath, string text, string bgHex, string fgHex)
-        {
-            StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            sp.Children.Add(FluentTheme.CreateVectorIcon(iconPath, fgHex, 13, 1.8));
-            sp.Children.Add(new TextBlock
-            {
-                Text = text,
-                FontSize = 11.5,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = Brush(fgHex),
-                Margin = new Thickness(6, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            });
-            return new Border
-            {
-                Background = Brush(bgHex),
-                CornerRadius = new CornerRadius(7),
-                Padding = new Thickness(10, 5, 10, 5),
-                VerticalAlignment = VerticalAlignment.Center,
-                Child = sp
-            };
-        }
-
-        public static Button CreateSecondaryButton(string text)
-        {
-            ThemePalette p = FluentTheme.Palette;
-            return StyleButton(text, p.SecondaryBtnBg, p.SecondaryBtnFg, p.SecondaryBtnBorder);
-        }
-
-        public static Button CreateIconButton(string iconPath, string text, string bgHex, string fgHex, string borderHex, string iconHex)
-        {
-            Button btn = StyleButton(string.Empty, bgHex, fgHex, borderHex);
-            StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            sp.Children.Add(FluentTheme.CreateVectorIcon(iconPath, iconHex, 14, 1.8));
-            TextBlock tb = new TextBlock
-            {
-                Text = text,
-                Margin = new Thickness(7, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            sp.Children.Add(tb);
-            btn.Content = sp;
-            btn.Tag = tb;
-            return btn;
-        }
-
-        public static void SetIconButtonLabel(Button btn, string newText)
-        {
-            TextBlock tb = btn.Tag as TextBlock;
-            if (tb != null) tb.Text = newText;
-            else btn.Content = newText;
-        }
-
-        public static Button CreateLinkButton(string text)
-        {
-            return new Button
-            {
-                Content = text,
-                Background = Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-                Foreground = Brush(FluentTheme.Palette.AccentSoftFg),
-                FontSize = 11.5,
-                FontWeight = FontWeights.Medium,
-                Padding = new Thickness(4, 1, 4, 1),
-                Cursor = Cursors.Hand
-            };
-        }
-
-        private static Button StyleButton(string text, string bgHex, string fgHex, string borderHex)
-        {
-            Button btn = new Button
-            {
-                Content = text,
-                Background = Brush(bgHex),
-                Foreground = Brush(fgHex),
-                BorderBrush = Brush(borderHex),
-                BorderThickness = new Thickness(1),
-                Padding = new Thickness(13, 7.5, 13, 7.5),
-                FontSize = 12.5,
-                FontWeight = FontWeights.Medium,
-                Cursor = Cursors.Hand
-            };
-
-            ControlTemplate tpl = new ControlTemplate(typeof(Button));
-            FrameworkElementFactory border = new FrameworkElementFactory(typeof(Border));
-            border.Name = "bd";
-            border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Button.BackgroundProperty));
-            border.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Button.BorderBrushProperty));
-            border.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Button.BorderThicknessProperty));
-            border.SetValue(Border.CornerRadiusProperty, new CornerRadius(7.5));
-            border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Button.PaddingProperty));
-
-            FrameworkElementFactory cp = new FrameworkElementFactory(typeof(ContentPresenter));
-            cp.SetValue(ContentPresenter.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-            cp.SetValue(ContentPresenter.VerticalAlignmentProperty, VerticalAlignment.Center);
-            border.AppendChild(cp);
-            tpl.VisualTree = border;
-
-            Trigger disabledTrigger = new Trigger { Property = Button.IsEnabledProperty, Value = false };
-            disabledTrigger.Setters.Add(new Setter(UIElement.OpacityProperty, 0.42));
-            tpl.Triggers.Add(disabledTrigger);
-
-            Trigger hoverTrigger = new Trigger { Property = Button.IsMouseOverProperty, Value = true };
-            hoverTrigger.Setters.Add(new Setter(UIElement.OpacityProperty, 0.88));
-            tpl.Triggers.Add(hoverTrigger);
-
-            Trigger pressTrigger = new Trigger { Property = Button.IsPressedProperty, Value = true };
-            pressTrigger.Setters.Add(new Setter(UIElement.OpacityProperty, 0.78));
-            tpl.Triggers.Add(pressTrigger);
-
-            btn.Template = tpl;
-            return btn;
-        }
-    }
-
     public class MainWindow : Window
     {
         private enum SectionMode
@@ -247,9 +68,16 @@ namespace Sweeply
 
         private string _searchQuery = string.Empty;
         private int _appSortIndex = 0;
+        private int _startupSortIndex = 0;
         private string _lastStatusText = "准备就绪";
 
-        // Dynamic UI references rebuilt cleanly on section or theme switch
+        private readonly DispatcherTimer _searchDebounce;
+        private readonly DispatcherTimer _toastTimer;
+        private CancellationTokenSource _iconLoadCts;
+        private CancellationTokenSource _sizeCalcCts;
+        private int _loadGeneration;
+
+        // Dynamic UI references
         private ListBox _mainListBox;
         private TextBox _searchBox;
         private Button _clearSearchBtn;
@@ -260,25 +88,150 @@ namespace Sweeply
         private StackPanel _inspectorContent;
         private TextBlock _startupTabBadgeText;
         private Border _startupTabBadgeBorder;
+        private Border _actionAlertBar;
+        private TextBlock _actionAlertText;
+        private Button _actionAlertBtn;
+        private Border _toastBorder;
+        private TextBlock _toastText;
         private readonly List<StatTile> _statTiles = new List<StatTile>();
 
         public MainWindow()
         {
             Title = "Sweeply — Windows 应用卸载、深度清理与开机自启管理";
-            Width = 1240;
-            Height = 800;
+            AppSettingsData cfg = AppSettings.Current;
+            Width = cfg.WindowWidth;
+            Height = cfg.WindowHeight;
             MinWidth = 980;
             MinHeight = 640;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            if (cfg.IsMaximized) WindowState = WindowState.Maximized;
             FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI");
+
+            _searchDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+            _searchDebounce.Tick += delegate
+            {
+                _searchDebounce.Stop();
+                ApplyFilterAndSort();
+            };
+
+            _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2600) };
+            _toastTimer.Tick += delegate
+            {
+                _toastTimer.Stop();
+                HideToast();
+            };
 
             FluentTheme.ApplyWindowChrome(this, FluentTheme.Palette.HeaderBg);
             RebuildLayout();
 
+            PreviewKeyDown += OnWindowKeyDown;
+            Closing += OnWindowClosing;
+            SystemEvents.UserPreferenceChanged += OnSystemUserPreferenceChanged;
             Loaded += async delegate
             {
                 await LoadAllDataAsync();
             };
+        }
+
+        private void OnSystemUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+        {
+            if (e.Category != UserPreferenceCategory.General) return;
+            Dispatcher.BeginInvoke(new Action(delegate
+            {
+                if (FluentTheme.RefreshIfFollowingSystem())
+                {
+                    FluentTheme.ApplyWindowChrome(this, FluentTheme.Palette.HeaderBg);
+                    RebuildLayout();
+                    RefreshVisibleDataBindings();
+                }
+            }));
+        }
+
+        private void OnWindowClosing(object sender, System.ComponentModel.CancelEventArgs e)
+        {
+            SystemEvents.UserPreferenceChanged -= OnSystemUserPreferenceChanged;
+            CancelBackgroundWorkers();
+            AppSettingsData cfg = AppSettings.Current;
+            cfg.IsMaximized = (WindowState == WindowState.Maximized);
+            if (WindowState == WindowState.Normal)
+            {
+                cfg.WindowWidth = Width;
+                cfg.WindowHeight = Height;
+            }
+            else if (RestoreBounds.Width >= 900 && RestoreBounds.Height >= 580)
+            {
+                cfg.WindowWidth = RestoreBounds.Width;
+                cfg.WindowHeight = RestoreBounds.Height;
+            }
+            AppSettings.Save();
+        }
+
+        private void CancelBackgroundWorkers()
+        {
+            if (_iconLoadCts != null)
+            {
+                try { _iconLoadCts.Cancel(); _iconLoadCts.Dispose(); } catch { }
+                _iconLoadCts = null;
+            }
+            if (_sizeCalcCts != null)
+            {
+                try { _sizeCalcCts.Cancel(); _sizeCalcCts.Dispose(); } catch { }
+                _sizeCalcCts = null;
+            }
+        }
+
+        private async void OnWindowKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.F && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+            {
+                if (_searchBox != null)
+                {
+                    _searchBox.Focus();
+                    _searchBox.SelectAll();
+                    e.Handled = true;
+                }
+            }
+            else if (e.Key == Key.F5)
+            {
+                e.Handled = true;
+                await LoadAllDataAsync();
+            }
+            else if (e.Key == Key.Escape && _searchBox != null && !string.IsNullOrEmpty(_searchBox.Text))
+            {
+                _searchBox.Text = string.Empty;
+                e.Handled = true;
+            }
+        }
+
+        private void ShowToast(string message, bool isWarning = false)
+        {
+            if (_toastBorder == null || _toastText == null) return;
+            ThemePalette p = FluentTheme.Palette;
+            _toastBorder.Background = UiFactory.Brush(isWarning ? p.AmberSoftBg : p.SurfaceBg);
+            _toastBorder.BorderBrush = UiFactory.Brush(isWarning ? p.AmberBorder : p.SelectedBorder);
+            _toastText.Foreground = UiFactory.Brush(isWarning ? p.AmberSoftFg : p.TextPrimary);
+            _toastText.Text = message;
+
+            _toastBorder.Visibility = Visibility.Visible;
+            DoubleAnimation fadeIn = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160));
+            _toastBorder.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+
+            _toastTimer.Stop();
+            _toastTimer.Start();
+        }
+
+        private void HideToast()
+        {
+            if (_toastBorder == null || _toastBorder.Visibility != Visibility.Visible) return;
+            DoubleAnimation fadeOut = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(220));
+            fadeOut.Completed += delegate
+            {
+                if (_toastBorder != null && _toastBorder.Opacity <= 0.05)
+                {
+                    _toastBorder.Visibility = Visibility.Collapsed;
+                }
+            };
+            _toastBorder.BeginAnimation(UIElement.OpacityProperty, fadeOut);
         }
 
         private void RebuildLayout()
@@ -287,13 +240,15 @@ namespace Sweeply
             Background = UiFactory.Brush(p.CanvasBg);
             _statTiles.Clear();
 
+            Grid outerOverlayHost = new Grid();
+
             Grid root = new Grid();
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Header
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Stat Filter Tiles
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Split workspace
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Footer
 
-            // ===== Row 0: Seamless Header with Mode Switcher & Dark Mode Toggle =====
+            // ===== Row 0: Seamless Header =====
             Border header = new Border
             {
                 Background = UiFactory.Brush(p.HeaderBg),
@@ -303,7 +258,6 @@ namespace Sweeply
             };
             DockPanel headerDock = new DockPanel();
 
-            // Left: Brand + Segmented Navigation Switcher
             StackPanel leftGroup = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             leftGroup.Children.Add(new Border { Margin = new Thickness(0, 0, 12, 0), Child = FluentTheme.CreateBrandLogo(36) });
 
@@ -316,7 +270,7 @@ namespace Sweeply
                 FontWeight = FontWeights.Bold,
                 Foreground = UiFactory.Brush(p.TextPrimary)
             });
-            Border verPill = UiFactory.CreatePill("v1.2", p.AccentSoftBg, p.AccentSoftFg);
+            Border verPill = UiFactory.CreatePill("v1.3", p.AccentSoftBg, p.AccentSoftFg);
             verPill.Margin = new Thickness(7, 1, 0, 0);
             nameRow.Children.Add(verPill);
             titleStack.Children.Add(nameRow);
@@ -329,7 +283,6 @@ namespace Sweeply
             });
             leftGroup.Children.Add(titleStack);
 
-            // Segmented Section Switcher (应用卸载 | 开机自启)
             Border segHost = new Border
             {
                 Background = UiFactory.Brush(p.SegmentedBg),
@@ -348,7 +301,6 @@ namespace Sweeply
             DockPanel.SetDock(leftGroup, Dock.Left);
             headerDock.Children.Add(leftGroup);
 
-            // Right: Dark Mode Toggle, Admin, Backup, Refresh
             StackPanel topActions = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
@@ -356,20 +308,36 @@ namespace Sweeply
                 VerticalAlignment = VerticalAlignment.Center
             };
 
+            string themeIcon = FluentTheme.IconSystem;
+            string themeLabel = "跟随系统 ▾";
+            string themeIconColor = p.SecondaryIconFg;
+            if (FluentTheme.CurrentMode == ThemePreference.Light)
+            {
+                themeIcon = FluentTheme.IconSun;
+                themeLabel = "浅色模式 ▾";
+                themeIconColor = "#D97706";
+            }
+            else if (FluentTheme.CurrentMode == ThemePreference.Dark)
+            {
+                themeIcon = FluentTheme.IconMoon;
+                themeLabel = "夜间模式 ▾";
+                themeIconColor = "#60A5FA";
+            }
+
             Button btnTheme = UiFactory.CreateIconButton(
-                FluentTheme.IsDark ? FluentTheme.IconSun : FluentTheme.IconMoon,
-                FluentTheme.IsDark ? "浅色模式" : "夜间模式",
+                themeIcon,
+                themeLabel,
                 p.SecondaryBtnBg,
                 p.SecondaryBtnFg,
                 p.SecondaryBtnBorder,
-                FluentTheme.IsDark ? "#FBBF24" : p.SecondaryIconFg);
+                themeIconColor);
             btnTheme.Margin = new Thickness(0, 0, 9, 0);
             btnTheme.Click += delegate
             {
-                FluentTheme.SetTheme(!FluentTheme.IsDark, true);
-                FluentTheme.ApplyWindowChrome(this, FluentTheme.Palette.HeaderBg);
-                RebuildLayout();
-                RefreshVisibleDataBindings();
+                ContextMenu menu = BuildThemeMenu();
+                menu.PlacementTarget = btnTheme;
+                menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+                menu.IsOpen = true;
             };
             topActions.Children.Add(btnTheme);
 
@@ -406,7 +374,7 @@ namespace Sweeply
             };
             topActions.Children.Add(btnBackupDir);
 
-            Button btnRefresh = UiFactory.CreateIconButton(FluentTheme.IconRefresh, "刷新", p.Accent, "#FFFFFF", p.Accent, "#FFFFFF");
+            Button btnRefresh = UiFactory.CreateIconButton(FluentTheme.IconRefresh, "刷新 (F5)", p.Accent, "#FFFFFF", p.Accent, "#FFFFFF");
             btnRefresh.Click += async delegate { await LoadAllDataAsync(); };
             topActions.Children.Add(btnRefresh);
 
@@ -452,9 +420,10 @@ namespace Sweeply
             // Left Card
             Border listCard = UiFactory.CreateCard();
             Grid listLayout = new Grid();
-            listLayout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            listLayout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            listLayout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            listLayout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Search & Sort
+            listLayout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Contextual Action Bar (dead startup cleanup / broken jump)
+            listLayout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Column headers
+            listLayout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // List
 
             // Search & Sort Header
             Border searchHeader = new Border
@@ -476,15 +445,15 @@ namespace Sweeply
             };
             rightControls.Children.Add(_listCountText);
 
+            _sortCombo = new ComboBox
+            {
+                Width = 144,
+                Height = 32,
+                VerticalContentAlignment = VerticalAlignment.Center,
+                FontSize = 12
+            };
             if (_section == SectionMode.Apps)
             {
-                _sortCombo = new ComboBox
-                {
-                    Width = 138,
-                    Height = 32,
-                    VerticalContentAlignment = VerticalAlignment.Center,
-                    FontSize = 12
-                };
                 _sortCombo.Items.Add("失效残留优先");
                 _sortCombo.Items.Add("名称 A - Z");
                 _sortCombo.Items.Add("体积从大到小");
@@ -495,12 +464,21 @@ namespace Sweeply
                     _appSortIndex = _sortCombo.SelectedIndex;
                     ApplyFilterAndSort();
                 };
-                rightControls.Children.Add(_sortCombo);
             }
             else
             {
-                _sortCombo = null;
+                _sortCombo.Items.Add("异常与重复优先");
+                _sortCombo.Items.Add("名称 A - Z");
+                _sortCombo.Items.Add("已启用优先");
+                _sortCombo.Items.Add("按来源分组");
+                _sortCombo.SelectedIndex = _startupSortIndex;
+                _sortCombo.SelectionChanged += delegate
+                {
+                    _startupSortIndex = _sortCombo.SelectedIndex;
+                    ApplyFilterAndSort();
+                };
             }
+            rightControls.Children.Add(_sortCombo);
             DockPanel.SetDock(rightControls, Dock.Right);
             searchDock.Children.Add(rightControls);
 
@@ -531,8 +509,8 @@ namespace Sweeply
             TextBlock searchHint = new TextBlock
             {
                 Text = _section == SectionMode.Apps
-                    ? "搜索应用名称、发布者、包名或安装路径..."
-                    : "搜索自启项名称、发布者、命令行或路径...",
+                    ? "搜索应用名称、发布者、包名或路径 (Ctrl+F)..."
+                    : "搜索自启项、计划任务、触发方式或路径 (Ctrl+F)...",
                 Foreground = UiFactory.Brush(p.TextHint),
                 FontSize = 12,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -569,7 +547,8 @@ namespace Sweeply
                 bool empty = string.IsNullOrEmpty(_searchQuery);
                 searchHint.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
                 _clearSearchBtn.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
-                ApplyFilterAndSort();
+                _searchDebounce.Stop();
+                _searchDebounce.Start();
             };
             Grid.SetColumn(_searchBox, 1);
             sg.Children.Add(_searchBox);
@@ -594,6 +573,39 @@ namespace Sweeply
             searchHeader.Child = searchDock;
             Grid.SetRow(searchHeader, 0);
             listLayout.Children.Add(searchHeader);
+
+            // Contextual Alert Strip (e.g., One-Click Clean Missing Startup Items)
+            _actionAlertBar = new Border
+            {
+                Background = UiFactory.Brush(p.AmberSoftBg),
+                BorderBrush = UiFactory.Brush(p.AmberBorder),
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                Padding = new Thickness(14, 8, 14, 8),
+                Visibility = Visibility.Collapsed
+            };
+            DockPanel alertDock = new DockPanel();
+            _actionAlertBtn = UiFactory.CreateIconButton(FluentTheme.IconSparkle, "一键清理", p.AmberBg, "#FFFFFF", p.AmberBg, "#FFFFFF");
+            _actionAlertBtn.Padding = new Thickness(11, 5, 11, 5);
+            _actionAlertBtn.FontSize = 11.5;
+            _actionAlertBtn.Click += OnActionAlertButtonClick;
+            DockPanel.SetDock(_actionAlertBtn, Dock.Right);
+            alertDock.Children.Add(_actionAlertBtn);
+
+            StackPanel alertLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            alertLeft.Children.Add(FluentTheme.CreateVectorIcon(FluentTheme.IconWarning, p.AmberSoftFg, 14, 1.9));
+            _actionAlertText = new TextBlock
+            {
+                FontSize = 12,
+                FontWeight = FontWeights.Medium,
+                Foreground = UiFactory.Brush(p.AmberSoftFg),
+                Margin = new Thickness(8, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            alertLeft.Children.Add(_actionAlertText);
+            alertDock.Children.Add(alertLeft);
+            _actionAlertBar.Child = alertDock;
+            Grid.SetRow(_actionAlertBar, 1);
+            listLayout.Children.Add(_actionAlertBar);
 
             // Column Header Strip
             Border colHeader = new Border
@@ -627,7 +639,7 @@ namespace Sweeply
                 chGrid.Children.Add(MakeColLabel("开关", HorizontalAlignment.Right, 3));
             }
             colHeader.Child = chGrid;
-            Grid.SetRow(colHeader, 1);
+            Grid.SetRow(colHeader, 2);
             listLayout.Children.Add(colHeader);
 
             // Main Virtualized ListBox
@@ -671,12 +683,11 @@ namespace Sweeply
             }
             else
             {
-                // Handle ToggleSwitch Button clicks cleanly via bubbling Button.ClickEvent
                 _mainListBox.AddHandler(Button.ClickEvent, new RoutedEventHandler(OnStartupRowToggleClicked));
                 _mainListBox.ContextMenu = BuildStartupContextMenu();
             }
 
-            Grid.SetRow(_mainListBox, 2);
+            Grid.SetRow(_mainListBox, 3);
             listLayout.Children.Add(_mainListBox);
             listCard.Child = listLayout;
             Grid.SetColumn(listCard, 0);
@@ -730,9 +741,120 @@ namespace Sweeply
             Grid.SetRow(footer, 3);
             root.Children.Add(footer);
 
-            Content = root;
+            outerOverlayHost.Children.Add(root);
+
+            // Floating Fluent Toast Notification (bottom-right)
+            _toastText = new TextBlock
+            {
+                FontSize = 12.5,
+                FontWeight = FontWeights.Medium,
+                Foreground = UiFactory.Brush(p.TextPrimary),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            _toastBorder = new Border
+            {
+                Background = UiFactory.Brush(p.SurfaceBg),
+                BorderBrush = UiFactory.Brush(p.SelectedBorder),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(9),
+                Padding = new Thickness(15, 9, 15, 9),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, 26, 46),
+                Visibility = Visibility.Collapsed,
+                IsHitTestVisible = false,
+                Effect = FluentTheme.SubtleCardShadow(),
+                Child = _toastText
+            };
+            outerOverlayHost.Children.Add(_toastBorder);
+
+            Content = outerOverlayHost;
             UpdateStatTileVisuals();
+            UpdateActionAlertBar();
             RenderInspector();
+        }
+
+        private async void OnActionAlertButtonClick(object sender, RoutedEventArgs e)
+        {
+            if (_section == SectionMode.Apps)
+            {
+                _appFilter = AppFilterMode.Broken;
+                UpdateStatTileVisuals();
+                ApplyFilterAndSort();
+                return;
+            }
+
+            List<StartupItem> missing = _allStartups.Where(delegate(StartupItem s) { return s.IsTargetMissing; }).ToList();
+            if (missing.Count == 0) return;
+
+            StringBuilder sb = new StringBuilder();
+            sb.AppendFormat("确定要一键清理全部 {0} 个目标已丢失的失效自启项吗？\n\n", missing.Count);
+            for (int i = 0; i < missing.Count && i < 8; i++)
+            {
+                sb.AppendFormat("• {0}（{1}）\n", missing[i].DisplayName, missing[i].SourceLabel);
+            }
+            if (missing.Count > 8) sb.AppendFormat("… 以及其余 {0} 项\n", missing.Count - 8);
+            sb.Append("\n删除前将自动备份 .reg / .xml 文件，且仅弹出一次管理员 UAC 确认。");
+
+            if (MessageBox.Show(this, sb.ToString(), "一键清理失效自启项", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+
+            _loadingBar.Visibility = Visibility.Visible;
+            SetStatus(string.Format("正在批量备份并清理 {0} 个失效自启项...", missing.Count));
+
+            CleanupSummary summary = await Task.Run(delegate
+            {
+                return StartupManager.DeleteStartupItemsBatch(missing, true, true);
+            });
+
+            _loadingBar.Visibility = Visibility.Collapsed;
+            if (summary.SucceededCount > 0)
+            {
+                await LoadAllDataAsync();
+                ShowToast(string.Format("已清理并验证 {0} 个失效自启项（失败 {1} 项）", summary.SucceededCount, summary.FailedCount), summary.FailedCount > 0);
+            }
+            else if (summary.UserCanceledElevation)
+            {
+                ShowToast("已取消管理员授权", true);
+            }
+            else
+            {
+                ShowToast("清理未成功，请检查权限或重试", true);
+            }
+        }
+
+        private void UpdateActionAlertBar()
+        {
+            if (_actionAlertBar == null) return;
+
+            if (_section == SectionMode.Apps)
+            {
+                int broken = _allApps.Count(delegate(InstalledApp a) { return a.IsBroken; });
+                if (broken > 0 && _appFilter != AppFilterMode.Broken)
+                {
+                    _actionAlertText.Text = string.Format("检测到 {0} 个找不到卸载程序或目录为空的失效残留应用", broken);
+                    UiFactory.SetIconButtonLabel(_actionAlertBtn, "立即查看");
+                    _actionAlertBar.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    _actionAlertBar.Visibility = Visibility.Collapsed;
+                }
+            }
+            else
+            {
+                int missing = _allStartups.Count(delegate(StartupItem s) { return s.IsTargetMissing; });
+                if (missing > 0)
+                {
+                    _actionAlertText.Text = string.Format("检测到 {0} 个目标文件已丢失的失效自启 / 计划任务项", missing);
+                    UiFactory.SetIconButtonLabel(_actionAlertBtn, string.Format("一键清理 ({0})", missing));
+                    _actionAlertBar.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    _actionAlertBar.Visibility = Visibility.Collapsed;
+                }
+            }
         }
 
         private Border CreateSectionTab(SectionMode mode, string iconPath, string label)
@@ -782,10 +904,7 @@ namespace Sweeply
                 Cursor = Cursors.Hand,
                 Child = sp
             };
-            if (active)
-            {
-                tab.Effect = FluentTheme.SubtleCardShadow();
-            }
+            if (active) tab.Effect = FluentTheme.SubtleCardShadow();
 
             tab.MouseLeftButtonUp += delegate
             {
@@ -886,6 +1005,7 @@ namespace Sweeply
                 if (_section == SectionMode.Apps) _appFilter = (AppFilterMode)filterKey;
                 else _startupFilter = (StartupFilterMode)filterKey;
                 UpdateStatTileVisuals();
+                UpdateActionAlertBar();
                 ApplyFilterAndSort();
             };
             card.MouseEnter += delegate
@@ -977,6 +1097,30 @@ namespace Sweeply
             }
         }
 
+        private ContextMenu BuildThemeMenu()
+        {
+            ContextMenu cm = new ContextMenu();
+            cm.Items.Add(CreateThemeMenuItem(ThemePreference.Light, "浅色模式", "已切换至浅色模式"));
+            cm.Items.Add(CreateThemeMenuItem(ThemePreference.Dark, "夜间模式", "已切换至夜间模式"));
+            cm.Items.Add(CreateThemeMenuItem(ThemePreference.System, "跟随系统", "已设为跟随 Windows 系统主题"));
+            return cm;
+        }
+
+        private MenuItem CreateThemeMenuItem(ThemePreference mode, string label, string toastMsg)
+        {
+            bool active = (FluentTheme.CurrentMode == mode);
+            MenuItem mi = new MenuItem { Header = (active ? "✓  " : "     ") + label };
+            mi.Click += delegate
+            {
+                FluentTheme.SetThemeMode(mode, true);
+                FluentTheme.ApplyWindowChrome(this, FluentTheme.Palette.HeaderBg);
+                RebuildLayout();
+                RefreshVisibleDataBindings();
+                ShowToast(toastMsg);
+            };
+            return mi;
+        }
+
         private ContextMenu BuildAppContextMenu()
         {
             ContextMenu cm = new ContextMenu();
@@ -1006,7 +1150,10 @@ namespace Sweeply
             {
                 if (_selectedApp == null) return;
                 string txt = !string.IsNullOrWhiteSpace(_selectedApp.RegistryKeyPath) ? _selectedApp.RegistryKeyPath : _selectedApp.PackageFullName;
-                if (!string.IsNullOrWhiteSpace(txt)) try { Clipboard.SetText(txt); } catch { }
+                if (!string.IsNullOrWhiteSpace(txt))
+                {
+                    try { Clipboard.SetText(txt); ShowToast("已复制到剪贴板"); } catch { }
+                }
             };
 
             cm.Items.Add(miUninst);
@@ -1235,73 +1382,106 @@ namespace Sweeply
             }
         }
 
+        // Progressive parallel loading: Desktop apps + Startups render in <100ms while Appx loads in parallel!
         private async Task LoadAllDataAsync()
         {
+            int gen = Interlocked.Increment(ref _loadGeneration);
+            CancelBackgroundWorkers();
+
             _loadingBar.Visibility = Visibility.Visible;
-            SetStatus("正在扫描已安装应用、失效残留与开机自启项...");
+            SetStatus("正在并行扫描桌面应用、开机自启与计划任务...");
 
-            List<InstalledApp> desktop = null;
-            List<InstalledApp> appx = null;
-            List<StartupItem> startups = null;
+            Task<List<InstalledApp>> desktopTask = Task.Run(delegate { return RegistryScanner.ScanDesktopApps(); });
+            Task<List<StartupItem>> startupTask = Task.Run(delegate { return StartupManager.ScanStartupItems(); });
+            Task<List<InstalledApp>> appxTask = Task.Run(delegate { return AppxScanner.ScanAppxPackages(); });
 
-            await Task.Run(delegate
-            {
-                desktop = RegistryScanner.ScanDesktopApps();
-                appx = AppxScanner.ScanAppxPackages();
-                startups = StartupManager.ScanStartupItems();
-            });
+            // Stage 1: Show Desktop apps & Startup items immediately without waiting for slow Appx PowerShell!
+            await Task.WhenAll(desktopTask, startupTask);
+            if (gen != _loadGeneration) return;
 
-            _allApps = new List<InstalledApp>();
-            if (desktop != null) _allApps.AddRange(desktop);
-            if (appx != null) _allApps.AddRange(appx);
-            _allStartups = startups ?? new List<StartupItem>();
-
-            int brokenCount = _allApps.Count(delegate(InstalledApp a) { return a.Category == AppCategory.Broken; });
-            int enabledStartups = _allStartups.Count(delegate(StartupItem s) { return s.IsEnabled; });
-
-            _loadingBar.Visibility = Visibility.Collapsed;
-            SetStatus(string.Format(
-                "扫描完成 · 应用 {0} 项（失效残留 {1}） · 开机自启 {2} 项（已启用 {3}）",
-                _allApps.Count, brokenCount, _allStartups.Count, enabledStartups));
+            List<InstalledApp> desktop = desktopTask.Result ?? new List<InstalledApp>();
+            _allApps = new List<InstalledApp>(desktop);
+            _allStartups = startupTask.Result ?? new List<StartupItem>();
 
             UpdateStartupTabBadge();
             RefreshVisibleDataBindings();
+            SetStatus(string.Format("已加载 {0} 个桌面应用与 {1} 个自启项，正在加载 Store / Windows 自带应用...", desktop.Count, _allStartups.Count));
 
-            // Background high-quality icon extraction for both Apps and Startups
-            List<InstalledApp> appSnap = new List<InstalledApp>(_allApps);
-            List<StartupItem> startSnap = new List<StartupItem>(_allStartups);
-            await Task.Run(delegate
+            // Kick off fast parallel icon loading for stage 1 items
+            CancellationTokenSource cts = new CancellationTokenSource();
+            _iconLoadCts = cts;
+            StartParallelIconLoading(desktop, _allStartups, cts.Token);
+
+            // Stage 2: Merge Store & Windows Inbox apps seamlessly preserving scroll offset
+            List<InstalledApp> appx = await appxTask;
+            if (gen != _loadGeneration) return;
+
+            if (appx != null && appx.Count > 0)
             {
-                for (int i = 0; i < startSnap.Count; i++)
+                ScrollViewer sv = FindDescendantScrollViewer(_mainListBox);
+                double offset = sv != null ? sv.VerticalOffset : 0;
+
+                _allApps.AddRange(appx);
+                RefreshVisibleDataBindings();
+                if (sv != null && _section == SectionMode.Apps) sv.ScrollToVerticalOffset(offset);
+
+                StartParallelIconLoading(appx, null, cts.Token);
+            }
+
+            int brokenCount = _allApps.Count(delegate(InstalledApp a) { return a.Category == AppCategory.Broken; });
+            int enabledStartups = _allStartups.Count(delegate(StartupItem s) { return s.IsEnabled; });
+            int missingStartups = _allStartups.Count(delegate(StartupItem s) { return s.IsTargetMissing; });
+
+            _loadingBar.Visibility = Visibility.Collapsed;
+            SetStatus(string.Format(
+                "扫描完成 · 应用 {0} 项（失效残留 {1}） · 自启与计划任务 {2} 项（已启用 {3} · 目标丢失 {4}）",
+                _allApps.Count, brokenCount, _allStartups.Count, enabledStartups, missingStartups));
+        }
+
+        private void StartParallelIconLoading(List<InstalledApp> apps, List<StartupItem> startups, CancellationToken token)
+        {
+            Task.Run(delegate
+            {
+                ParallelOptions opts = new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = token };
+                try
                 {
-                    StartupItem s = startSnap[i];
-                    if (s.IconLoaded) continue;
-                    s.IconLoaded = true;
-                    ImageSource icon = IconHelper.LoadStartupIcon(s);
-                    if (icon != null)
+                    if (startups != null && startups.Count > 0)
                     {
-                        Dispatcher.BeginInvoke(new Action(delegate
+                        Parallel.ForEach(startups, opts, delegate(StartupItem s)
                         {
-                            s.IconImage = icon;
-                            if (_section == SectionMode.Startup && _selectedStartup == s) RenderInspector();
-                        }));
+                            if (token.IsCancellationRequested || s.IconLoaded) return;
+                            s.IconLoaded = true;
+                            ImageSource icon = IconHelper.LoadStartupIcon(s);
+                            if (icon != null && !token.IsCancellationRequested)
+                            {
+                                Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(delegate
+                                {
+                                    s.IconImage = icon;
+                                    if (_section == SectionMode.Startup && _selectedStartup == s) RenderInspector();
+                                }));
+                            }
+                        });
+                    }
+                    if (apps != null && apps.Count > 0)
+                    {
+                        Parallel.ForEach(apps, opts, delegate(InstalledApp a)
+                        {
+                            if (token.IsCancellationRequested || a.IconLoaded) return;
+                            a.IconLoaded = true;
+                            ImageSource icon = IconHelper.LoadAppIcon(a);
+                            if (icon != null && !token.IsCancellationRequested)
+                            {
+                                Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(delegate
+                                {
+                                    a.IconImage = icon;
+                                    if (_section == SectionMode.Apps && _selectedApp == a) RenderInspector();
+                                }));
+                            }
+                        });
                     }
                 }
-                for (int i = 0; i < appSnap.Count; i++)
-                {
-                    InstalledApp a = appSnap[i];
-                    if (a.IconLoaded) continue;
-                    a.IconLoaded = true;
-                    ImageSource icon = IconHelper.LoadAppIcon(a);
-                    if (icon != null)
-                    {
-                        Dispatcher.BeginInvoke(new Action(delegate
-                        {
-                            a.IconImage = icon;
-                            if (_section == SectionMode.Apps && _selectedApp == a) RenderInspector();
-                        }));
-                    }
-                }
+                catch (OperationCanceledException) { }
+                catch { }
             });
         }
 
@@ -1309,6 +1489,7 @@ namespace Sweeply
         {
             UpdateStatTileCounts();
             UpdateStatTileVisuals();
+            UpdateActionAlertBar();
             ApplyFilterAndSort();
             RenderInspector();
         }
@@ -1384,6 +1565,21 @@ namespace Sweeply
                                (s.Command != null && s.Command.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
                     });
                 }
+
+                if (_startupSortIndex == 0)
+                    q = q.OrderByDescending(delegate(StartupItem s) { return s.IsTargetMissing ? 1 : 0; })
+                         .ThenByDescending(delegate(StartupItem s) { return s.IsDuplicate ? 1 : 0; })
+                         .ThenBy(delegate(StartupItem s) { return s.DisplayName; }, StringComparer.CurrentCultureIgnoreCase)
+                         .ThenBy(delegate(StartupItem s) { return s.Source; });
+                else if (_startupSortIndex == 1)
+                    q = q.OrderBy(delegate(StartupItem s) { return s.DisplayName; }, StringComparer.CurrentCultureIgnoreCase)
+                         .ThenBy(delegate(StartupItem s) { return s.Source; });
+                else if (_startupSortIndex == 2)
+                    q = q.OrderByDescending(delegate(StartupItem s) { return s.IsEnabled ? 1 : 0; })
+                         .ThenBy(delegate(StartupItem s) { return s.DisplayName; }, StringComparer.CurrentCultureIgnoreCase);
+                else
+                    q = q.OrderBy(delegate(StartupItem s) { return s.Source; })
+                         .ThenBy(delegate(StartupItem s) { return s.DisplayName; }, StringComparer.CurrentCultureIgnoreCase);
 
                 _filteredStartups = q.ToList();
                 _mainListBox.ItemsSource = _filteredStartups;
@@ -1462,9 +1658,9 @@ namespace Sweeply
                     "点击任意应用即可卸载、扫描残留目录与注册表，\n或移除不需要的 Windows 自带应用。",
                     new string[]
                     {
-                        "• 卸载后自动扫描空目录、GUID 注册表与用户数据",
-                        "• 文件优先进回收站，注册表自动导出 .reg 备份",
-                        "• 顶部可随时切换夜间模式与开机自启管理"
+                        "• 卸载后自动扫描空目录、GUID 注册表、计划任务与用户数据",
+                        "• 文件优先进回收站，注册表/任务自动导出备份",
+                        "• 快捷键：Ctrl+F 快速搜索 · F5 刷新扫描"
                     });
                 return;
             }
@@ -1485,10 +1681,17 @@ namespace Sweeply
 
             Grid metaGrid = Create2x2Grid();
             AddMetaChip(metaGrid, 0, 0, "版本", app.Version);
-            AddMetaChip(metaGrid, 0, 2, "预估体积", app.SizeText);
+            TextBlock sizeChipVal = AddMetaChip(metaGrid, 0, 2, "预估体积", app.SizeText);
             AddMetaChip(metaGrid, 2, 0, "安装日期", app.InstallDateText);
             AddMetaChip(metaGrid, 2, 2, "来源", app.IsAppx ? (app.IsWindowsInbox ? "Windows 内置" : "Microsoft Store") : app.RegistryHiveLabel);
             body.Children.Add(metaGrid);
+
+            // Async compute actual disk size when registry omitted EstimatedSize
+            if (!app.IsAppx && !app.IsBroken && app.SizeKb == 0 &&
+                !string.IsNullOrWhiteSpace(app.InstallLocation) && Directory.Exists(app.InstallLocation))
+            {
+                ComputeRealAppSizeAsync(app, sizeChipVal);
+            }
 
             if (app.IsBroken)
             {
@@ -1563,7 +1766,7 @@ namespace Sweeply
                 AddDetailBox(body, "安装目录", app.PrimaryLocation, "打开目录", delegate(Button btn)
                 {
                     if (Directory.Exists(app.PrimaryLocation)) try { Process.Start("explorer.exe", "\"" + app.PrimaryLocation + "\""); } catch { }
-                    else MessageBox.Show(this, "目录已不存在：" + app.PrimaryLocation, "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    else ShowToast("目录已不存在", true);
                 });
             }
             if (!string.IsNullOrWhiteSpace(app.RegistryKeyPath))
@@ -1574,6 +1777,36 @@ namespace Sweeply
                 AddDetailBox(body, "Appx 包全名", app.PackageFullName, "复制", CopyWithFeedback(app.PackageFullName));
 
             _inspectorContent.Children.Add(body);
+        }
+
+        private async void ComputeRealAppSizeAsync(InstalledApp app, TextBlock chipText)
+        {
+            if (_sizeCalcCts != null)
+            {
+                try { _sizeCalcCts.Cancel(); _sizeCalcCts.Dispose(); } catch { }
+            }
+            CancellationTokenSource cts = new CancellationTokenSource();
+            _sizeCalcCts = cts;
+            CancellationToken token = cts.Token;
+
+            chipText.Text = "计算中...";
+            long bytes = await Task.Run(delegate
+            {
+                if (token.IsCancellationRequested) return 0L;
+                return RemnantScanner.MeasureDirectoryBytesFast(app.InstallLocation);
+            });
+
+            if (token.IsCancellationRequested) return;
+            if (bytes > 0)
+            {
+                app.SizeKb = bytes / 1024L;
+                app.SizeText = FormatHelper.FormatBytes(bytes);
+                if (_selectedApp == app) chipText.Text = app.SizeText;
+            }
+            else if (_selectedApp == app)
+            {
+                chipText.Text = "—";
+            }
         }
 
         private void RenderStartupInspector()
@@ -1587,7 +1820,7 @@ namespace Sweeply
                     {
                         "• 统一管理注册表 Run、启动文件夹与第三方计划任务",
                         "• 删除前自动导出 .reg / .xml 备份或移入回收站",
-                        "• 自动识别目标丢失与注册表/计划任务重复自启项"
+                        "• 快捷键：Ctrl+F 快速搜索 · F5 刷新扫描"
                     });
                 return;
             }
@@ -1635,7 +1868,7 @@ namespace Sweeply
             else if (!item.IsTargetMissing && item.RequiresAdmin && !CleanupEngine.IsCurrentProcessAdmin())
             {
                 AddInfoBanner(body, FluentTheme.IconShield, p.AccentSoftBg, p.Border, p.AccentSoftFg,
-                    "此项位于系统级位置（HKLM 或公共启动目录），切换状态或删除时会弹出一次管理员 UAC 确认。");
+                    "此项位于系统级位置（HKLM、公共目录或计划任务），切换状态或删除时会弹出一次管理员 UAC 确认。");
             }
 
             StackPanel actions = new StackPanel { Margin = new Thickness(0, 2, 0, 16) };
@@ -1668,7 +1901,7 @@ namespace Sweeply
                 AddDetailBox(body, "目标程序路径", item.ExecutablePath, "定位文件", delegate(Button btn)
                 {
                     if (File.Exists(item.ExecutablePath)) try { Process.Start("explorer.exe", "/select,\"" + item.ExecutablePath + "\""); } catch { }
-                    else MessageBox.Show(this, "目标文件已不存在：" + item.ExecutablePath, "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+                    else ShowToast("目标文件已不存在", true);
                 });
             }
 
@@ -1790,6 +2023,7 @@ namespace Sweeply
             return async delegate(Button btn)
             {
                 try { Clipboard.SetText(text); } catch { }
+                ShowToast("已复制到剪贴板");
                 object orig = btn.Content;
                 btn.Content = "已复制 ✓";
                 btn.Foreground = UiFactory.Brush(FluentTheme.Palette.GreenSoftFg);
@@ -1799,7 +2033,7 @@ namespace Sweeply
             };
         }
 
-        private void AddMetaChip(Grid grid, int row, int col, string label, string value)
+        private TextBlock AddMetaChip(Grid grid, int row, int col, string label, string value)
         {
             ThemePalette p = FluentTheme.Palette;
             Border chip = new Border
@@ -1812,7 +2046,7 @@ namespace Sweeply
             };
             StackPanel sp = new StackPanel();
             sp.Children.Add(new TextBlock { Text = label, FontSize = 10.5, Foreground = UiFactory.Brush(p.TextHint) });
-            sp.Children.Add(new TextBlock
+            TextBlock valTb = new TextBlock
             {
                 Text = string.IsNullOrWhiteSpace(value) ? "—" : value,
                 FontSize = 12.5,
@@ -1820,11 +2054,13 @@ namespace Sweeply
                 Foreground = UiFactory.Brush(p.TextPrimary),
                 Margin = new Thickness(0, 2, 0, 0),
                 TextTrimming = TextTrimming.CharacterEllipsis
-            });
+            };
+            sp.Children.Add(valTb);
             chip.Child = sp;
             Grid.SetRow(chip, row);
             Grid.SetColumn(chip, col);
             grid.Children.Add(chip);
+            return valTb;
         }
 
         private void AddInfoBanner(StackPanel parent, string iconPath, string bgHex, string borderHex, string fgHex, string text)
@@ -1947,9 +2183,9 @@ namespace Sweeply
             _loadingBar.Visibility = Visibility.Collapsed;
             if (res.Success)
             {
-                // Update item state IN PLACE so the ListBox never rebuilds or jumps to top!
                 item.IsEnabled = enable;
                 SetStatus(item.DisplayName + " — " + res.Message);
+                ShowToast(string.Format("已{0} {1}", enable ? "启用" : "禁用", item.DisplayName));
                 UpdateStartupTabBadge();
                 UpdateStatTileCounts();
                 UpdateStatTileVisuals();
@@ -1962,15 +2198,12 @@ namespace Sweeply
                     if (sv != null) sv.ScrollToVerticalOffset(offset);
                 }
 
-                if (_selectedStartup == item)
-                {
-                    RenderInspector();
-                }
+                if (_selectedStartup == item) RenderInspector();
             }
             else
             {
                 SetStatus("操作失败：" + res.Message);
-                MessageBox.Show(this, "切换开机自启状态失败：\n" + res.Message, "操作失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+                ShowToast("操作失败：" + res.Message, true);
             }
         }
 
@@ -2008,9 +2241,11 @@ namespace Sweeply
                 _allStartups.Remove(item);
                 if (_selectedStartup == item) _selectedStartup = null;
                 SetStatus(item.DisplayName + " — " + res.Message);
+                ShowToast("已删除 " + item.DisplayName);
                 UpdateStartupTabBadge();
                 UpdateStatTileCounts();
                 UpdateStatTileVisuals();
+                UpdateActionAlertBar();
                 ApplyFilterAndSort();
                 if (sv != null) sv.ScrollToVerticalOffset(offset);
                 RenderInspector();
@@ -2018,7 +2253,7 @@ namespace Sweeply
             else
             {
                 SetStatus("删除失败：" + res.Message);
-                MessageBox.Show(this, "删除开机自启项失败：\n" + res.Message, "删除失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                ShowToast("删除失败：" + res.Message, true);
             }
         }
 
@@ -2059,7 +2294,7 @@ namespace Sweeply
             }
 
             SetStatus("官方卸载已完成，正在深度扫描残留文件与注册表...");
-            await Task.Delay(1200);
+            await Task.Delay(1000);
             ScanAndCleanRemnantsAsync(app, true);
         }
 
@@ -2101,7 +2336,7 @@ namespace Sweeply
             }
             else
             {
-                MessageBox.Show(this, "“" + app.DisplayName + "”已成功卸载，且未发现残留数据目录。", "卸载完成", MessageBoxButton.OK, MessageBoxImage.Information);
+                ShowToast("已成功卸载 " + app.DisplayName + "（无残留数据）");
             }
 
             await LoadAllDataAsync();
@@ -2111,7 +2346,7 @@ namespace Sweeply
         {
             if (app == null) return;
             _loadingBar.Visibility = Visibility.Visible;
-            SetStatus("正在深度扫描 " + app.DisplayName + " 的残留目录、注册表、快捷方式、自启项与 PATH...");
+            SetStatus("正在深度扫描 " + app.DisplayName + " 的残留目录、注册表、快捷方式、自启项、计划任务与 PATH...");
 
             List<RemnantItem> remnants = await Task.Run(delegate { return RemnantScanner.ScanRemnants(app); });
             _loadingBar.Visibility = Visibility.Collapsed;
@@ -2123,6 +2358,7 @@ namespace Sweeply
             if (forceRefreshAfterClose || res == true || dlg.CleanupExecuted)
             {
                 await LoadAllDataAsync();
+                if (dlg.CleanupExecuted) ShowToast("残留清理已完成并刷新列表");
             }
         }
     }

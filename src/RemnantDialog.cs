@@ -286,6 +286,14 @@ namespace Sweeply
             root.Children.Add(bottomBar);
 
             Content = root;
+            PreviewKeyDown += delegate(object s, System.Windows.Input.KeyEventArgs ke)
+            {
+                if (ke.Key == System.Windows.Input.Key.Escape && _btnClose.IsEnabled)
+                {
+                    DialogResult = CleanupExecuted;
+                    Close();
+                }
+            };
             UpdateSummary();
         }
 

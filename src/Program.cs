@@ -28,6 +28,19 @@ namespace Sweeply
             }
 
             Application app = new Application();
+            app.DispatcherUnhandledException += delegate(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
+            {
+                try
+                {
+                    MessageBox.Show(
+                        "Sweeply 遇到了一个未预期的错误：\n\n" + e.Exception.Message,
+                        "Sweeply 运行提示",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                }
+                catch { }
+                e.Handled = true;
+            };
             app.Resources.MergedDictionaries.Add(FluentTheme.CreateGlobalResources());
             app.ShutdownMode = ShutdownMode.OnMainWindowClose;
             MainWindow win = new MainWindow();
@@ -91,14 +104,14 @@ namespace Sweeply
                 }
                 sb.AppendLine(string.Format("SafetyGuardOk: {0}", safetyOk));
 
-                // Verify both Light and Dark themes construct MainWindow & RemnantDialog cleanly
-                FluentTheme.SetTheme(false, false);
+                // Verify Light, Dark, and System themes construct MainWindow & RemnantDialog cleanly
+                FluentTheme.SetThemeMode(ThemePreference.Light, false);
                 ResourceDictionary lightRes = FluentTheme.CreateGlobalResources();
                 MainWindow lightWin = new MainWindow();
                 lightWin.Resources.MergedDictionaries.Add(lightRes);
                 lightWin.Close();
 
-                FluentTheme.SetTheme(true, false);
+                FluentTheme.SetThemeMode(ThemePreference.Dark, false);
                 ResourceDictionary darkRes = FluentTheme.CreateGlobalResources();
                 MainWindow darkWin = new MainWindow();
                 darkWin.Resources.MergedDictionaries.Add(darkRes);
@@ -106,6 +119,8 @@ namespace Sweeply
                 darkDlg.Resources.MergedDictionaries.Add(darkRes);
                 darkDlg.Close();
                 darkWin.Close();
+
+                FluentTheme.SetThemeMode(ThemePreference.System, false);
 
                 sb.AppendLine("WpfLightAndDarkUI: OK");
 

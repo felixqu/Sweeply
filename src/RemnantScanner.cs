@@ -119,12 +119,16 @@ namespace Sweeply
                 string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
                 string localPrograms = Path.Combine(localAppData, "Programs");
                 string programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+                string common64 = Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles);
+                string common32 = Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFilesX86);
 
                 ScanMatchingSubDirs(items, seenKeys, userProfile, tokens, installDirs, true);
                 ScanMatchingSubDirs(items, seenKeys, appData, tokens, installDirs, false);
                 ScanMatchingSubDirs(items, seenKeys, localAppData, tokens, installDirs, false);
                 ScanMatchingSubDirs(items, seenKeys, localPrograms, tokens, installDirs, false);
                 ScanMatchingSubDirs(items, seenKeys, programData, tokens, installDirs, false);
+                ScanMatchingSubDirs(items, seenKeys, common64, tokens, installDirs, false);
+                ScanMatchingSubDirs(items, seenKeys, common32, tokens, installDirs, false);
 
                 // 6. Software registry keys matching distinctive app token
                 ScanMatchingSoftwareRegKeys(items, seenKeys, RegistryHive.CurrentUser, RegistryView.Default, @"HKCU\SOFTWARE", false, false, tokens);
@@ -473,7 +477,7 @@ namespace Sweeply
             if (installDirs.Count == 0) return;
             try
             {
-                List<StartupItem> all = StartupManager.ScanStartupItems();
+                List<StartupItem> all = StartupManager.ScanScheduledTasksOnly();
                 for (int i = 0; i < all.Count; i++)
                 {
                     StartupItem s = all[i];
@@ -758,6 +762,16 @@ namespace Sweeply
                 }
             }
             return !string.IsNullOrWhiteSpace(subPath);
+        }
+
+        public static long MeasureDirectoryBytesFast(string dir)
+        {
+            if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) return 0;
+            int count;
+            long bytes;
+            DateTime lastMod;
+            MeasureDirectory(dir, out count, out bytes, out lastMod);
+            return bytes;
         }
 
         private static void MeasureDirectory(string dir, out int fileCount, out long totalBytes, out DateTime lastMod)

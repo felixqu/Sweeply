@@ -15,7 +15,9 @@ New-Item -ItemType Directory -Force -Path $distDir | Out-Null
 
 $sources = @(
     (Join-Path $srcDir 'Models.cs'),
+    (Join-Path $srcDir 'AppSettings.cs'),
     (Join-Path $srcDir 'Theme.cs'),
+    (Join-Path $srcDir 'UiFactory.cs'),
     (Join-Path $srcDir 'IconHelper.cs'),
     (Join-Path $srcDir 'RegistryScanner.cs'),
     (Join-Path $srcDir 'AppxScanner.cs'),

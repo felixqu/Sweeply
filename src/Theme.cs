@@ -81,70 +81,27 @@ namespace Sweeply
         private const int DWMWA_TEXT_COLOR = 36;
         private const int DWMWCP_ROUND = 2;
 
+        public static ThemePreference CurrentMode { get; private set; }
         public static bool IsDark { get; private set; }
         public static ThemePalette Palette { get; private set; }
 
-        private static string SettingsPath
-        {
-            get
-            {
-                return System.IO.Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Sweeply",
-                    "settings.ini");
-            }
-        }
-
         static FluentTheme()
         {
-            bool initialDark = LoadInitialDarkPreference();
-            SetTheme(initialDark, false);
+            SetThemeMode(AppSettings.Current.ThemeMode, false);
         }
 
-        private static bool LoadInitialDarkPreference()
+        public static void SetThemeMode(ThemePreference mode, bool persist)
         {
-            try
-            {
-                if (File.Exists(SettingsPath))
-                {
-                    string text = File.ReadAllText(SettingsPath).Trim().ToLowerInvariant();
-                    if (text.Contains("theme=dark")) return true;
-                    if (text.Contains("theme=light")) return false;
-                }
-            }
-            catch { }
-
-            // Default to Windows system theme preference
-            try
-            {
-                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", false))
-                {
-                    if (k != null)
-                    {
-                        object v = k.GetValue("AppsUseLightTheme");
-                        if (v != null && Convert.ToInt32(v) == 0) return true;
-                    }
-                }
-            }
-            catch { }
-
-            return false;
-        }
-
-        public static void SetTheme(bool dark, bool persist)
-        {
+            CurrentMode = mode;
+            bool dark = (mode == ThemePreference.Dark) ||
+                        (mode == ThemePreference.System && AppSettings.DetectWindowsDarkTheme());
             IsDark = dark;
             Palette = dark ? BuildDarkPalette() : BuildLightPalette();
 
             if (persist)
             {
-                try
-                {
-                    string dir = System.IO.Path.GetDirectoryName(SettingsPath);
-                    if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-                    File.WriteAllText(SettingsPath, dark ? "theme=dark\r\n" : "theme=light\r\n");
-                }
-                catch { }
+                AppSettings.Current.ThemeMode = mode;
+                AppSettings.Save();
             }
 
             if (Application.Current != null)
@@ -152,6 +109,15 @@ namespace Sweeply
                 Application.Current.Resources.MergedDictionaries.Clear();
                 Application.Current.Resources.MergedDictionaries.Add(CreateGlobalResources());
             }
+        }
+
+        public static bool RefreshIfFollowingSystem()
+        {
+            if (CurrentMode != ThemePreference.System) return false;
+            bool nowDark = AppSettings.DetectWindowsDarkTheme();
+            if (nowDark == IsDark) return false;
+            SetThemeMode(ThemePreference.System, false);
+            return true;
         }
 
         private static ThemePalette BuildLightPalette()
@@ -593,6 +559,7 @@ namespace Sweeply
         public const string IconLock = "M 4,7.2 L 12,7.2 L 12,13.5 L 4,13.5 Z M 5.5,7.2 L 5.5,5 C 5.5,3.4 6.6,2.2 8,2.2 C 9.4,2.2 10.5,3.4 10.5,5 L 10.5,7.2";
         public const string IconMoon = "M 13,9.8 A 5.5,5.5 0 1 1 6.2,3 A 4.4,4.4 0 0 0 13,9.8 Z";
         public const string IconSun = "M 8,4.6 A 3.4,3.4 0 1 0 8,11.4 A 3.4,3.4 0 1 0 8,4.6 Z M 8,1.4 L 8,2.8 M 8,13.2 L 8,14.6 M 1.4,8 L 2.8,8 M 13.2,8 L 14.6,8 M 3.3,3.3 L 4.3,4.3 M 11.7,11.7 L 12.7,12.7 M 12.7,3.3 L 11.7,4.3 M 4.3,11.7 L 3.3,12.7";
+        public const string IconSystem = "M 2,3 L 14,3 L 14,11 L 2,11 Z M 5.5,13.8 L 10.5,13.8 M 8,11 L 8,13.8";
         public const string IconPower = "M 8,1.8 L 8,7.6 M 4.6,3.8 A 5.4,5.4 0 1 0 11.4,3.8";
         public const string IconApps = "M 2,2 L 6.8,2 L 6.8,6.8 L 2,6.8 Z M 9.2,2 L 14,2 L 14,6.8 L 9.2,6.8 Z M 2,9.2 L 6.8,9.2 L 6.8,14 L 2,14 Z M 9.2,9.2 L 14,9.2 L 14,14 L 9.2,14 Z";
 

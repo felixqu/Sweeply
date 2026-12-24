@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml.Serialization;
@@ -58,6 +59,13 @@ namespace Sweeply
             return items;
         }
 
+        public static List<StartupItem> ScanScheduledTasksOnly()
+        {
+            List<StartupItem> items = new List<StartupItem>();
+            ScanScheduledTasks(items);
+            return items;
+        }
+
         private static void AnnotateDuplicatesAndDisambiguate(List<StartupItem> items)
         {
             // 1. Populate ExecutableFileName for every item
@@ -70,7 +78,9 @@ namespace Sweeply
                 }
             }
 
-            // 2. Detect true duplicate startup entries (same normalized target exe + args registered in multiple places)
+            // 2. Detect TRUE duplicate startup entries with high precision:
+            //    - Same normalized target command across DIFFERENT sources (e.g. HKLM64 + HKLM32, or Registry Run + Scheduled Task)
+            //    - OR two Scheduled Tasks with the EXACT SAME command AND same trigger type (avoids false positives on Daily vs OnUnlock tasks!)
             Dictionary<string, List<StartupItem>> byCommand = new Dictionary<string, List<StartupItem>>(StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < items.Count; i++)
             {
@@ -87,23 +97,43 @@ namespace Sweeply
 
             foreach (KeyValuePair<string, List<StartupItem>> kv in byCommand)
             {
-                if (kv.Value.Count > 1)
+                if (kv.Value.Count <= 1) continue;
+
+                // Determine if this bucket represents genuine duplication
+                bool hasDifferentSources = false;
+                bool hasDuplicateScheduledTrigger = false;
+                HashSet<string> schedTriggers = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                StartupSource firstSource = kv.Value[0].Source;
+
+                for (int i = 0; i < kv.Value.Count; i++)
                 {
-                    for (int i = 0; i < kv.Value.Count; i++)
+                    if (kv.Value[i].Source != firstSource) hasDifferentSources = true;
+                    if (kv.Value[i].Source == StartupSource.ScheduledTask)
                     {
-                        StartupItem cur = kv.Value[i];
-                        cur.IsDuplicate = true;
-                        List<string> others = new List<string>();
-                        for (int j = 0; j < kv.Value.Count; j++)
-                        {
-                            if (i == j) continue;
-                            others.Add(kv.Value[j].SourceLabel + " [" + kv.Value[j].Name + "]");
-                        }
-                        cur.DuplicateHint = string.Format(
-                            "检测到重复自启项（共 {0} 份完全相同的启动命令）：另一处位于 {1}。通常只需保留 1 份，多余条目可直接禁用或删除。",
-                            kv.Value.Count,
-                            string.Join("、", others.ToArray()));
+                        string trig = kv.Value[i].TriggerSummary ?? string.Empty;
+                        if (!schedTriggers.Add(trig)) hasDuplicateScheduledTrigger = true;
                     }
+                }
+
+                if (!hasDifferentSources && !hasDuplicateScheduledTrigger && firstSource == StartupSource.ScheduledTask)
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < kv.Value.Count; i++)
+                {
+                    StartupItem cur = kv.Value[i];
+                    cur.IsDuplicate = true;
+                    List<string> others = new List<string>();
+                    for (int j = 0; j < kv.Value.Count; j++)
+                    {
+                        if (i == j) continue;
+                        others.Add(kv.Value[j].SourceLabel + " [" + kv.Value[j].Name + "]");
+                    }
+                    cur.DuplicateHint = string.Format(
+                        "检测到重复自启项（共 {0} 份相同启动命令）：另一处位于 {1}。通常只需保留 1 份，多余条目可直接禁用或删除。",
+                        kv.Value.Count,
+                        string.Join("、", others.ToArray()));
                 }
             }
 
@@ -298,18 +328,27 @@ namespace Sweeply
 
         private static void ScanScheduledTasks(List<StartupItem> results)
         {
+            object comService = null;
             try
             {
                 Type tsType = Type.GetTypeFromProgID("Schedule.Service");
                 if (tsType == null) return;
 
-                dynamic service = Activator.CreateInstance(tsType);
+                comService = Activator.CreateInstance(tsType);
+                dynamic service = comService;
                 service.Connect();
                 dynamic rootFolder = service.GetFolder("\\");
                 WalkTaskFolder(rootFolder, results);
             }
             catch
             {
+            }
+            finally
+            {
+                if (comService != null)
+                {
+                    try { Marshal.FinalReleaseComObject(comService); } catch { }
+                }
             }
         }
 
@@ -559,6 +598,35 @@ namespace Sweeply
             }
 
             return ExecuteToggleDirect(item.Source, item.Name, enable);
+        }
+
+        public static CleanupSummary DeleteStartupItemsBatch(List<StartupItem> items, bool useRecycleBin, bool backup)
+        {
+            List<RemnantItem> mapped = new List<RemnantItem>();
+            if (items != null)
+            {
+                for (int i = 0; i < items.Count; i++)
+                {
+                    StartupItem s = items[i];
+                    if (s == null) continue;
+
+                    RemnantKind kind = RemnantKind.StartupEntry;
+                    if (s.Source == StartupSource.ScheduledTask) kind = RemnantKind.ScheduledTask;
+                    else if (s.Source == StartupSource.UserStartupFolder || s.Source == StartupSource.CommonStartupFolder) kind = RemnantKind.Shortcut;
+
+                    mapped.Add(new RemnantItem
+                    {
+                        IsSelected = true,
+                        Kind = kind,
+                        Path = s.LocationPath,
+                        ValueName = s.Name,
+                        RequiresAdmin = s.RequiresAdmin,
+                        IsWow6432 = (s.Source == StartupSource.RegistryLocalMachine32)
+                    });
+                }
+            }
+
+            return CleanupEngine.ExecuteCleanup("BatchStartupCleanup", mapped, useRecycleBin, backup);
         }
 
         public static StartupActionResult DeleteStartupItem(StartupItem item, bool useRecycleBin, bool backupRegistry)
@@ -1019,12 +1087,14 @@ namespace Sweeply
 
         private static string ResolveShortcutTarget(string lnkPath)
         {
+            object shell = null;
+            object shortcut = null;
             try
             {
                 Type shellType = Type.GetTypeFromProgID("WScript.Shell");
                 if (shellType == null) return string.Empty;
-                object shell = Activator.CreateInstance(shellType);
-                object shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnkPath });
+                shell = Activator.CreateInstance(shellType);
+                shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnkPath });
                 if (shortcut != null)
                 {
                     object target = shortcut.GetType().InvokeMember("TargetPath", BindingFlags.GetProperty, null, shortcut, null);
@@ -1032,6 +1102,11 @@ namespace Sweeply
                 }
             }
             catch { }
+            finally
+            {
+                if (shortcut != null) { try { Marshal.FinalReleaseComObject(shortcut); } catch { } }
+                if (shell != null) { try { Marshal.FinalReleaseComObject(shell); } catch { } }
+            }
             return string.Empty;
         }
 

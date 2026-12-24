@@ -164,7 +164,8 @@ namespace Sweeply
             {
                 return x.Kind == RemnantKind.RegistryKey ||
                        x.Kind == RemnantKind.RegistryValue ||
-                       x.Kind == RemnantKind.StartupEntry;
+                       x.Kind == RemnantKind.StartupEntry ||
+                       x.Kind == RemnantKind.ScheduledTask;
             });
 
             if (backupRegistry && hasRegItems)

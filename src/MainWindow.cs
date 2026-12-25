@@ -65,6 +65,24 @@ namespace Sweeply
         private List<StartupItem> _filteredStartups = new List<StartupItem>();
         private StartupItem _selectedStartup;
         private bool _suppressStartupToggleEvent;
+        private bool _isActionBusy;
+
+        private bool TryBeginBusyAction()
+        {
+            if (_isActionBusy)
+            {
+                ShowToast("当前有正在执行的操作，请稍候...", true);
+                return false;
+            }
+            _isActionBusy = true;
+            return true;
+        }
+
+        private void EndBusyAction()
+        {
+            _isActionBusy = false;
+            if (_loadingBar != null) _loadingBar.Visibility = Visibility.Collapsed;
+        }
 
         private string _searchQuery = string.Empty;
         private int _appSortIndex = 0;
@@ -147,23 +165,24 @@ namespace Sweeply
             }));
         }
 
+        private void SaveCurrentWindowGeometry()
+        {
+            double w = Width;
+            double h = Height;
+            bool isMax = (WindowState == WindowState.Maximized);
+            if (isMax && RestoreBounds.Width >= 900 && RestoreBounds.Height >= 580)
+            {
+                w = RestoreBounds.Width;
+                h = RestoreBounds.Height;
+            }
+            AppSettings.SaveWindowGeometry(w, h, isMax);
+        }
+
         private void OnWindowClosing(object sender, System.ComponentModel.CancelEventArgs e)
         {
             SystemEvents.UserPreferenceChanged -= OnSystemUserPreferenceChanged;
             CancelBackgroundWorkers();
-            AppSettingsData cfg = AppSettings.Current;
-            cfg.IsMaximized = (WindowState == WindowState.Maximized);
-            if (WindowState == WindowState.Normal)
-            {
-                cfg.WindowWidth = Width;
-                cfg.WindowHeight = Height;
-            }
-            else if (RestoreBounds.Width >= 900 && RestoreBounds.Height >= 580)
-            {
-                cfg.WindowWidth = RestoreBounds.Width;
-                cfg.WindowHeight = RestoreBounds.Height;
-            }
-            AppSettings.Save();
+            SaveCurrentWindowGeometry();
         }
 
         private void CancelBackgroundWorkers()
@@ -194,6 +213,11 @@ namespace Sweeply
             else if (e.Key == Key.F5)
             {
                 e.Handled = true;
+                if (_isActionBusy)
+                {
+                    ShowToast("当前有正在执行的操作，完成后将自动刷新", true);
+                    return;
+                }
                 await LoadAllDataAsync();
             }
             else if (e.Key == Key.Escape && _searchBox != null && !string.IsNullOrEmpty(_searchBox.Text))
@@ -270,8 +294,11 @@ namespace Sweeply
                 FontWeight = FontWeights.Bold,
                 Foreground = UiFactory.Brush(p.TextPrimary)
             });
-            Border verPill = UiFactory.CreatePill("v1.3", p.AccentSoftBg, p.AccentSoftFg);
+            Border verPill = UiFactory.CreatePill("v1.5", p.AccentSoftBg, p.AccentSoftFg);
             verPill.Margin = new Thickness(7, 1, 0, 0);
+            verPill.Cursor = Cursors.Hand;
+            verPill.ToolTip = "关于 Sweeply";
+            verPill.MouseLeftButtonUp += delegate { OpenAboutDialog(); };
             nameRow.Children.Add(verPill);
             titleStack.Children.Add(nameRow);
             titleStack.Children.Add(new TextBlock
@@ -307,6 +334,18 @@ namespace Sweeply
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Center
             };
+
+            bool aiReady = AppSettings.Current.IsAiConfigured();
+            Button btnAiCfg = UiFactory.CreateIconButton(
+                FluentTheme.IconSparkle,
+                aiReady ? "AI 已配置" : "AI 配置",
+                aiReady ? p.AccentSoftBg : p.SecondaryBtnBg,
+                aiReady ? p.AccentSoftFg : p.SecondaryBtnFg,
+                aiReady ? p.SelectedBorder : p.SecondaryBtnBorder,
+                aiReady ? p.AccentSoftFg : p.SecondaryIconFg);
+            btnAiCfg.Margin = new Thickness(0, 0, 9, 0);
+            btnAiCfg.Click += delegate { OpenAiSettingsDialog(); };
+            topActions.Children.Add(btnAiCfg);
 
             string themeIcon = FluentTheme.IconSystem;
             string themeLabel = "跟随系统 ▾";
@@ -353,6 +392,7 @@ namespace Sweeply
                 btnAdmin.Margin = new Thickness(0, 0, 9, 0);
                 btnAdmin.Click += delegate
                 {
+                    SaveCurrentWindowGeometry();
                     if (CleanupEngine.RestartAsAdmin())
                     {
                         Application.Current.Shutdown();
@@ -375,8 +415,21 @@ namespace Sweeply
             topActions.Children.Add(btnBackupDir);
 
             Button btnRefresh = UiFactory.CreateIconButton(FluentTheme.IconRefresh, "刷新 (F5)", p.Accent, "#FFFFFF", p.Accent, "#FFFFFF");
-            btnRefresh.Click += async delegate { await LoadAllDataAsync(); };
+            btnRefresh.Margin = new Thickness(0, 0, 9, 0);
+            btnRefresh.Click += async delegate
+            {
+                if (_isActionBusy)
+                {
+                    ShowToast("当前有正在执行的操作，完成后将自动刷新", true);
+                    return;
+                }
+                await LoadAllDataAsync();
+            };
             topActions.Children.Add(btnRefresh);
+
+            Button btnAbout = UiFactory.CreateIconButton(FluentTheme.IconInfo, "关于", p.SecondaryBtnBg, p.SecondaryBtnFg, p.SecondaryBtnBorder, p.SecondaryIconFg);
+            btnAbout.Click += delegate { OpenAboutDialog(); };
+            topActions.Children.Add(btnAbout);
 
             headerDock.Children.Add(topActions);
             header.Child = headerDock;
@@ -675,9 +728,9 @@ namespace Sweeply
 
             if (_section == SectionMode.Apps)
             {
-                _mainListBox.MouseDoubleClick += delegate
+                _mainListBox.MouseDoubleClick += async delegate
                 {
-                    if (_selectedApp != null && _selectedApp.IsBroken) ScanAndCleanRemnantsAsync(_selectedApp);
+                    if (_selectedApp != null && _selectedApp.IsBroken) await ScanAndCleanRemnantsAsync(_selectedApp);
                 };
                 _mainListBox.ContextMenu = BuildAppContextMenu();
             }
@@ -784,6 +837,12 @@ namespace Sweeply
                 return;
             }
 
+            if (_isActionBusy)
+            {
+                ShowToast("当前有正在执行的操作，请稍候...", true);
+                return;
+            }
+
             List<StartupItem> missing = _allStartups.Where(delegate(StartupItem s) { return s.IsTargetMissing; }).ToList();
             if (missing.Count == 0) return;
 
@@ -799,27 +858,35 @@ namespace Sweeply
             if (MessageBox.Show(this, sb.ToString(), "一键清理失效自启项", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 return;
 
-            _loadingBar.Visibility = Visibility.Visible;
-            SetStatus(string.Format("正在批量备份并清理 {0} 个失效自启项...", missing.Count));
+            if (!TryBeginBusyAction()) return;
+            try
+            {
+                _loadingBar.Visibility = Visibility.Visible;
+                SetStatus(string.Format("正在批量备份并清理 {0} 个失效自启项...", missing.Count));
 
-            CleanupSummary summary = await Task.Run(delegate
-            {
-                return StartupManager.DeleteStartupItemsBatch(missing, true, true);
-            });
+                CleanupSummary summary = await Task.Run(delegate
+                {
+                    return StartupManager.DeleteStartupItemsBatch(missing, true, true);
+                });
 
-            _loadingBar.Visibility = Visibility.Collapsed;
-            if (summary.SucceededCount > 0)
-            {
-                await LoadAllDataAsync();
-                ShowToast(string.Format("已清理并验证 {0} 个失效自启项（失败 {1} 项）", summary.SucceededCount, summary.FailedCount), summary.FailedCount > 0);
+                _loadingBar.Visibility = Visibility.Collapsed;
+                if (summary.SucceededCount > 0)
+                {
+                    await LoadAllDataAsync();
+                    ShowToast(string.Format("已清理并验证 {0} 个失效自启项（失败 {1} 项）", summary.SucceededCount, summary.FailedCount), summary.FailedCount > 0);
+                }
+                else if (summary.UserCanceledElevation)
+                {
+                    ShowToast("已取消管理员授权", true);
+                }
+                else
+                {
+                    ShowToast("清理未成功，请检查权限或重试", true);
+                }
             }
-            else if (summary.UserCanceledElevation)
+            finally
             {
-                ShowToast("已取消管理员授权", true);
-            }
-            else
-            {
-                ShowToast("清理未成功，请检查权限或重试", true);
+                EndBusyAction();
             }
         }
 
@@ -1132,11 +1199,13 @@ namespace Sweeply
                 {
                     if (!_selectedApp.IsSystemProtected) await UninstallAppxFlowAsync(_selectedApp, false, false);
                 }
-                else if (_selectedApp.IsBroken) ScanAndCleanRemnantsAsync(_selectedApp);
+                else if (_selectedApp.IsBroken) await ScanAndCleanRemnantsAsync(_selectedApp);
                 else await UninstallDesktopFlowAsync(_selectedApp);
             };
             MenuItem miScan = new MenuItem { Header = "仅深度扫描残留项" };
-            miScan.Click += delegate { if (_selectedApp != null) ScanAndCleanRemnantsAsync(_selectedApp); };
+            miScan.Click += async delegate { if (_selectedApp != null) await ScanAndCleanRemnantsAsync(_selectedApp); };
+            MenuItem miAi = new MenuItem { Header = "AI 智能分析（用途与卸载建议）" };
+            miAi.Click += delegate { if (_selectedApp != null) TriggerAiAnalysisForSelectedApp(false); };
             MenuItem miOpenDir = new MenuItem { Header = "在资源管理器打开安装目录" };
             miOpenDir.Click += delegate
             {
@@ -1158,6 +1227,7 @@ namespace Sweeply
 
             cm.Items.Add(miUninst);
             cm.Items.Add(miScan);
+            cm.Items.Add(miAi);
             cm.Items.Add(miOpenDir);
             cm.Items.Add(miCopy);
             return cm;
@@ -1171,6 +1241,8 @@ namespace Sweeply
             {
                 if (_selectedStartup != null) await ToggleStartupItemAsync(_selectedStartup, !_selectedStartup.IsEnabled);
             };
+            MenuItem miAi = new MenuItem { Header = "AI 智能分析（用途与关闭建议）" };
+            miAi.Click += delegate { if (_selectedStartup != null) TriggerAiAnalysisForSelectedStartup(false); };
             MenuItem miLocate = new MenuItem { Header = "定位目标可执行文件" };
             miLocate.Click += delegate
             {
@@ -1186,6 +1258,7 @@ namespace Sweeply
             };
 
             cm.Items.Add(miToggle);
+            cm.Items.Add(miAi);
             cm.Items.Add(miLocate);
             cm.Items.Add(miDelete);
             return cm;
@@ -1409,8 +1482,9 @@ namespace Sweeply
 
             // Kick off fast parallel icon loading for stage 1 items
             CancellationTokenSource cts = new CancellationTokenSource();
+            CancellationToken iconToken = cts.Token;
             _iconLoadCts = cts;
-            StartParallelIconLoading(desktop, _allStartups, cts.Token);
+            StartParallelIconLoading(desktop, _allStartups, iconToken);
 
             // Stage 2: Merge Store & Windows Inbox apps seamlessly preserving scroll offset
             List<InstalledApp> appx = await appxTask;
@@ -1425,7 +1499,7 @@ namespace Sweeply
                 RefreshVisibleDataBindings();
                 if (sv != null && _section == SectionMode.Apps) sv.ScrollToVerticalOffset(offset);
 
-                StartParallelIconLoading(appx, null, cts.Token);
+                StartParallelIconLoading(appx, null, iconToken);
             }
 
             int brokenCount = _allApps.Count(delegate(InstalledApp a) { return a.Category == AppCategory.Broken; });
@@ -1440,14 +1514,18 @@ namespace Sweeply
 
         private void StartParallelIconLoading(List<InstalledApp> apps, List<StartupItem> startups, CancellationToken token)
         {
+            List<InstalledApp> appsSnapshot = (apps != null && apps.Count > 0) ? new List<InstalledApp>(apps) : null;
+            List<StartupItem> startupsSnapshot = (startups != null && startups.Count > 0) ? new List<StartupItem>(startups) : null;
+            if (appsSnapshot == null && startupsSnapshot == null) return;
+
             Task.Run(delegate
             {
                 ParallelOptions opts = new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = token };
                 try
                 {
-                    if (startups != null && startups.Count > 0)
+                    if (startupsSnapshot != null)
                     {
-                        Parallel.ForEach(startups, opts, delegate(StartupItem s)
+                        Parallel.ForEach(startupsSnapshot, opts, delegate(StartupItem s)
                         {
                             if (token.IsCancellationRequested || s.IconLoaded) return;
                             s.IconLoaded = true;
@@ -1456,15 +1534,16 @@ namespace Sweeply
                             {
                                 Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(delegate
                                 {
+                                    if (token.IsCancellationRequested) return;
                                     s.IconImage = icon;
                                     if (_section == SectionMode.Startup && _selectedStartup == s) RenderInspector();
                                 }));
                             }
                         });
                     }
-                    if (apps != null && apps.Count > 0)
+                    if (appsSnapshot != null)
                     {
-                        Parallel.ForEach(apps, opts, delegate(InstalledApp a)
+                        Parallel.ForEach(appsSnapshot, opts, delegate(InstalledApp a)
                         {
                             if (token.IsCancellationRequested || a.IconLoaded) return;
                             a.IconLoaded = true;
@@ -1473,6 +1552,7 @@ namespace Sweeply
                             {
                                 Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(delegate
                                 {
+                                    if (token.IsCancellationRequested) return;
                                     a.IconImage = icon;
                                     if (_section == SectionMode.Apps && _selectedApp == a) RenderInspector();
                                 }));
@@ -1739,13 +1819,13 @@ namespace Sweeply
                 actions.Children.Add(btnUninstAppx);
 
                 Button btnScanAppx = UiFactory.CreateIconButton(FluentTheme.IconSparkle, "扫描本地残留数据", p.SecondaryBtnBg, p.SecondaryBtnFg, p.SecondaryBtnBorder, p.AccentSoftFg);
-                btnScanAppx.Click += delegate { ScanAndCleanRemnantsAsync(app); };
+                btnScanAppx.Click += async delegate { await ScanAndCleanRemnantsAsync(app); };
                 actions.Children.Add(btnScanAppx);
             }
             else if (app.IsBroken)
             {
                 Button btnDeepClean = UiFactory.CreateIconButton(FluentTheme.IconSparkle, "深度扫描并彻底清理残留", p.AmberBg, "#FFFFFF", p.AmberBg, "#FFFFFF");
-                btnDeepClean.Click += delegate { ScanAndCleanRemnantsAsync(app); };
+                btnDeepClean.Click += async delegate { await ScanAndCleanRemnantsAsync(app); };
                 actions.Children.Add(btnDeepClean);
             }
             else
@@ -1756,10 +1836,17 @@ namespace Sweeply
                 actions.Children.Add(btnUninst);
 
                 Button btnScanOnly = UiFactory.CreateIconButton(FluentTheme.IconSparkle, "仅深度扫描残留项", p.SecondaryBtnBg, p.SecondaryBtnFg, p.SecondaryBtnBorder, p.AccentSoftFg);
-                btnScanOnly.Click += delegate { ScanAndCleanRemnantsAsync(app); };
+                btnScanOnly.Click += async delegate { await ScanAndCleanRemnantsAsync(app); };
                 actions.Children.Add(btnScanOnly);
             }
             body.Children.Add(actions);
+
+            // AI Smart Advisor Insight Card
+            AddAiAdvisorCard(
+                body,
+                "APP|" + app.Id,
+                "AI 智能分析：这是干啥的 / 能否卸载？",
+                delegate(bool force) { TriggerAiAnalysisForSelectedApp(force); });
 
             if (!string.IsNullOrWhiteSpace(app.PrimaryLocation))
             {
@@ -1892,6 +1979,13 @@ namespace Sweeply
             actions.Children.Add(btnDelete);
 
             body.Children.Add(actions);
+
+            // AI Smart Advisor Insight Card
+            AddAiAdvisorCard(
+                body,
+                "STARTUP|" + item.Id,
+                "AI 智能分析：这是干啥的 / 能否关闭？",
+                delegate(bool force) { TriggerAiAnalysisForSelectedStartup(force); });
 
             AddDetailBox(body, "自启键名 / 文件名", item.Name, "复制", CopyWithFeedback(item.Name));
             AddDetailBox(body, "启动命令", item.Command, "复制", CopyWithFeedback(item.Command));
@@ -2102,6 +2196,227 @@ namespace Sweeply
             parent.Children.Add(b);
         }
 
+        private void OpenAboutDialog()
+        {
+            AboutDialog dlg = new AboutDialog();
+            dlg.Owner = this;
+            dlg.ShowDialog();
+        }
+
+        private bool OpenAiSettingsDialog()
+        {
+            AiSettingsDialog dlg = new AiSettingsDialog();
+            dlg.Owner = this;
+            bool? res = dlg.ShowDialog();
+            if (res == true || dlg.Saved)
+            {
+                AppSettings.Reload();
+                RebuildLayout();
+                RefreshVisibleDataBindings();
+                ShowToast("大模型配置已加密保存（" + AppSettings.Current.AiModel + "）");
+                return true;
+            }
+            return false;
+        }
+
+        private string _analyzingCacheKey = string.Empty;
+
+        private void AddAiAdvisorCard(StackPanel parent, string cacheKey, string buttonText, Action<bool> onAnalyze)
+        {
+            ThemePalette p = FluentTheme.Palette;
+            Border card = new Border
+            {
+                Background = UiFactory.Brush(p.SubtleBg),
+                BorderBrush = UiFactory.Brush(p.SelectedBorder),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(13, 11, 13, 11),
+                Margin = new Thickness(0, 0, 0, 14)
+            };
+
+            StackPanel sp = new StackPanel();
+
+            bool isBusy = string.Equals(_analyzingCacheKey, cacheKey, StringComparison.OrdinalIgnoreCase);
+            AiAdviceResult cached = null;
+            bool hasCached = !isBusy && AiAdvisor.TryGetCached(cacheKey, out cached) && cached != null && cached.Success;
+
+            if (isBusy)
+            {
+                StackPanel busyRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                busyRow.Children.Add(FluentTheme.CreateVectorIcon(FluentTheme.IconSparkle, p.AccentSoftFg, 15, 1.9));
+                busyRow.Children.Add(new TextBlock
+                {
+                    Text = "正在调用 " + AppSettings.Current.AiModel + " 分析中...",
+                    FontSize = 12,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = UiFactory.Brush(p.AccentSoftFg),
+                    Margin = new Thickness(8, 0, 0, 0)
+                });
+                sp.Children.Add(busyRow);
+                sp.Children.Add(new ProgressBar
+                {
+                    Height = 3.5,
+                    IsIndeterminate = true,
+                    Foreground = UiFactory.Brush(p.Accent),
+                    Background = UiFactory.Brush(p.Border),
+                    BorderThickness = new Thickness(0),
+                    Margin = new Thickness(0, 9, 0, 2)
+                });
+            }
+            else if (hasCached)
+            {
+                DockPanel head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+                Button reBtn = UiFactory.CreateLinkButton("重新分析");
+                reBtn.Click += delegate { onAnalyze(true); };
+                DockPanel.SetDock(reBtn, Dock.Right);
+                head.Children.Add(reBtn);
+
+                StackPanel pills = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                pills.Children.Add(FluentTheme.CreateVectorIcon(FluentTheme.IconSparkle, p.AccentSoftFg, 14, 1.9));
+
+                string vBg = p.AccentSoftBg, vFg = p.AccentSoftFg, vDot = p.Accent;
+                if (cached.VerdictTone == "green") { vBg = p.GreenSoftBg; vFg = p.GreenSoftFg; vDot = p.GreenDot; }
+                else if (cached.VerdictTone == "amber") { vBg = p.AmberSoftBg; vFg = p.AmberSoftFg; vDot = p.AmberDot; }
+                else if (cached.VerdictTone == "red") { vBg = p.DangerSoftBg; vFg = p.DangerSoftFg; vDot = "#EF4444"; }
+
+                Border verdictPill = UiFactory.CreateDotPill(cached.Verdict, vBg, vFg, vDot);
+                verdictPill.Margin = new Thickness(7, 0, 0, 0);
+                pills.Children.Add(verdictPill);
+
+                if (!string.IsNullOrWhiteSpace(cached.RiskLevel))
+                {
+                    Border riskPill = UiFactory.CreatePill(cached.RiskLevel, p.NeutralPillBg, p.NeutralPillFg);
+                    riskPill.Margin = new Thickness(6, 0, 0, 0);
+                    pills.Children.Add(riskPill);
+                }
+                head.Children.Add(pills);
+                sp.Children.Add(head);
+
+                sp.Children.Add(new TextBlock
+                {
+                    Text = cached.Summary,
+                    FontSize = 12,
+                    FontWeight = FontWeights.Medium,
+                    Foreground = UiFactory.Brush(p.TextPrimary),
+                    TextWrapping = TextWrapping.Wrap,
+                    LineHeight = 18.5
+                });
+
+                if (!string.IsNullOrWhiteSpace(cached.Reason))
+                {
+                    sp.Children.Add(new TextBlock
+                    {
+                        Text = "建议说明：" + cached.Reason,
+                        FontSize = 11.5,
+                        Foreground = UiFactory.Brush(p.TextSecondary),
+                        TextWrapping = TextWrapping.Wrap,
+                        LineHeight = 18,
+                        Margin = new Thickness(0, 6, 0, 0)
+                    });
+                }
+
+                sp.Children.Add(new TextBlock
+                {
+                    Text = string.Format("模型：{0}  ·  耗时 {1} ms（AI 建议仅供参考）", cached.ModelUsed, cached.ElapsedMs),
+                    FontSize = 10.5,
+                    Foreground = UiFactory.Brush(p.TextHint),
+                    Margin = new Thickness(0, 7, 0, 0)
+                });
+            }
+            else
+            {
+                DockPanel header = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+                Button cfgLink = UiFactory.CreateLinkButton(AppSettings.Current.IsAiConfigured() ? "切换模型" : "去配置");
+                cfgLink.Click += delegate { OpenAiSettingsDialog(); };
+                DockPanel.SetDock(cfgLink, Dock.Right);
+                header.Children.Add(cfgLink);
+
+                StackPanel labelRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                labelRow.Children.Add(FluentTheme.CreateVectorIcon(FluentTheme.IconSparkle, p.AccentSoftFg, 14, 1.8));
+                labelRow.Children.Add(new TextBlock
+                {
+                    Text = "AI 智能顾问",
+                    FontSize = 12,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = UiFactory.Brush(p.TextPrimary),
+                    Margin = new Thickness(6, 0, 0, 0)
+                });
+                header.Children.Add(labelRow);
+                sp.Children.Add(header);
+
+                Button btnAnalyze = UiFactory.CreateIconButton(
+                    FluentTheme.IconSparkle,
+                    buttonText,
+                    p.AccentSoftBg,
+                    p.AccentSoftFg,
+                    p.SelectedBorder,
+                    p.AccentSoftFg);
+                btnAnalyze.Click += delegate { onAnalyze(false); };
+                sp.Children.Add(btnAnalyze);
+            }
+
+            card.Child = sp;
+            parent.Children.Add(card);
+        }
+
+        private async void TriggerAiAnalysisForSelectedApp(bool forceRefresh)
+        {
+            InstalledApp app = _selectedApp;
+            if (app == null) return;
+            if (!AppSettings.Current.IsAiConfigured())
+            {
+                if (!OpenAiSettingsDialog()) return;
+                if (!AppSettings.Current.IsAiConfigured()) return;
+            }
+
+            string key = "APP|" + app.Id;
+            if (forceRefresh) AiAdvisor.RemoveCached(key);
+            _analyzingCacheKey = key;
+            RenderInspector();
+
+            AiAdviceResult res = await Task.Run(delegate { return AiAdvisor.AnalyzeApp(app, forceRefresh); });
+
+            if (string.Equals(_analyzingCacheKey, key, StringComparison.OrdinalIgnoreCase))
+            {
+                _analyzingCacheKey = string.Empty;
+            }
+
+            if (!res.Success)
+            {
+                ShowToast(res.ErrorMessage, true);
+            }
+            if (_selectedApp == app) RenderInspector();
+        }
+
+        private async void TriggerAiAnalysisForSelectedStartup(bool forceRefresh)
+        {
+            StartupItem item = _selectedStartup;
+            if (item == null) return;
+            if (!AppSettings.Current.IsAiConfigured())
+            {
+                if (!OpenAiSettingsDialog()) return;
+                if (!AppSettings.Current.IsAiConfigured()) return;
+            }
+
+            string key = "STARTUP|" + item.Id;
+            if (forceRefresh) AiAdvisor.RemoveCached(key);
+            _analyzingCacheKey = key;
+            RenderInspector();
+
+            AiAdviceResult res = await Task.Run(delegate { return AiAdvisor.AnalyzeStartup(item, forceRefresh); });
+
+            if (string.Equals(_analyzingCacheKey, key, StringComparison.OrdinalIgnoreCase))
+            {
+                _analyzingCacheKey = string.Empty;
+            }
+
+            if (!res.Success)
+            {
+                ShowToast(res.ErrorMessage, true);
+            }
+            if (_selectedStartup == item) RenderInspector();
+        }
+
         private void AddDetailBox(StackPanel parent, string label, string value, string actionText, Action<Button> onAction)
         {
             ThemePalette p = FluentTheme.Palette;
@@ -2172,43 +2487,57 @@ namespace Sweeply
 
         private async Task ToggleStartupItemAsync(StartupItem item, bool enable)
         {
-            _loadingBar.Visibility = Visibility.Visible;
-            SetStatus(string.Format("正在{0}自启项：{1}...", enable ? "启用" : "禁用", item.DisplayName));
-
-            StartupActionResult res = await Task.Run(delegate
+            if (!TryBeginBusyAction()) return;
+            try
             {
-                return StartupManager.SetStartupEnabled(item, enable);
-            });
+                _loadingBar.Visibility = Visibility.Visible;
+                SetStatus(string.Format("正在{0}自启项：{1}...", enable ? "启用" : "禁用", item.DisplayName));
 
-            _loadingBar.Visibility = Visibility.Collapsed;
-            if (res.Success)
-            {
-                item.IsEnabled = enable;
-                SetStatus(item.DisplayName + " — " + res.Message);
-                ShowToast(string.Format("已{0} {1}", enable ? "启用" : "禁用", item.DisplayName));
-                UpdateStartupTabBadge();
-                UpdateStatTileCounts();
-                UpdateStatTileVisuals();
-
-                if (_startupFilter == StartupFilterMode.Enabled || _startupFilter == StartupFilterMode.Disabled)
+                StartupActionResult res = await Task.Run(delegate
                 {
-                    ScrollViewer sv = FindDescendantScrollViewer(_mainListBox);
-                    double offset = sv != null ? sv.VerticalOffset : 0;
-                    ApplyFilterAndSort();
-                    if (sv != null) sv.ScrollToVerticalOffset(offset);
-                }
+                    return StartupManager.SetStartupEnabled(item, enable);
+                });
 
-                if (_selectedStartup == item) RenderInspector();
+                _loadingBar.Visibility = Visibility.Collapsed;
+                if (res.Success)
+                {
+                    item.IsEnabled = enable;
+                    SetStatus(item.DisplayName + " — " + res.Message);
+                    ShowToast(string.Format("已{0} {1}", enable ? "启用" : "禁用", item.DisplayName));
+                    UpdateStartupTabBadge();
+                    UpdateStatTileCounts();
+                    UpdateStatTileVisuals();
+
+                    if (_startupFilter == StartupFilterMode.Enabled || _startupFilter == StartupFilterMode.Disabled)
+                    {
+                        ScrollViewer sv = FindDescendantScrollViewer(_mainListBox);
+                        double offset = sv != null ? sv.VerticalOffset : 0;
+                        ApplyFilterAndSort();
+                        if (sv != null) sv.ScrollToVerticalOffset(offset);
+                    }
+
+                    if (_selectedStartup == item) RenderInspector();
+                }
+                else
+                {
+                    SetStatus("操作失败：" + res.Message);
+                    ShowToast("操作失败：" + res.Message, true);
+                }
             }
-            else
+            finally
             {
-                SetStatus("操作失败：" + res.Message);
-                ShowToast("操作失败：" + res.Message, true);
+                EndBusyAction();
             }
         }
 
         private async Task DeleteStartupItemFlowAsync(StartupItem item)
         {
+            if (_isActionBusy)
+            {
+                ShowToast("当前有正在执行的操作，请稍候...", true);
+                return;
+            }
+
             string safetyNote = "删除前自动导出 .reg 注册表备份";
             if (item.Source == StartupSource.UserStartupFolder || item.Source == StartupSource.CommonStartupFolder)
                 safetyNote = "快捷方式将移入回收站";
@@ -2224,41 +2553,55 @@ namespace Sweeply
             if (MessageBox.Show(this, msg, "确认删除开机自启项", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                 return;
 
-            _loadingBar.Visibility = Visibility.Visible;
-            SetStatus("正在删除自启项：" + item.DisplayName + "...");
-
-            StartupActionResult res = await Task.Run(delegate
+            if (!TryBeginBusyAction()) return;
+            try
             {
-                return StartupManager.DeleteStartupItem(item, true, true);
-            });
+                _loadingBar.Visibility = Visibility.Visible;
+                SetStatus("正在删除自启项：" + item.DisplayName + "...");
 
-            _loadingBar.Visibility = Visibility.Collapsed;
-            if (res.Success)
-            {
-                ScrollViewer sv = FindDescendantScrollViewer(_mainListBox);
-                double offset = sv != null ? sv.VerticalOffset : 0;
+                StartupActionResult res = await Task.Run(delegate
+                {
+                    return StartupManager.DeleteStartupItem(item, true, true);
+                });
 
-                _allStartups.Remove(item);
-                if (_selectedStartup == item) _selectedStartup = null;
-                SetStatus(item.DisplayName + " — " + res.Message);
-                ShowToast("已删除 " + item.DisplayName);
-                UpdateStartupTabBadge();
-                UpdateStatTileCounts();
-                UpdateStatTileVisuals();
-                UpdateActionAlertBar();
-                ApplyFilterAndSort();
-                if (sv != null) sv.ScrollToVerticalOffset(offset);
-                RenderInspector();
+                _loadingBar.Visibility = Visibility.Collapsed;
+                if (res.Success)
+                {
+                    ScrollViewer sv = FindDescendantScrollViewer(_mainListBox);
+                    double offset = sv != null ? sv.VerticalOffset : 0;
+
+                    _allStartups.Remove(item);
+                    if (_selectedStartup == item) _selectedStartup = null;
+                    SetStatus(item.DisplayName + " — " + res.Message);
+                    ShowToast("已删除 " + item.DisplayName);
+                    UpdateStartupTabBadge();
+                    UpdateStatTileCounts();
+                    UpdateStatTileVisuals();
+                    UpdateActionAlertBar();
+                    ApplyFilterAndSort();
+                    if (sv != null) sv.ScrollToVerticalOffset(offset);
+                    RenderInspector();
+                }
+                else
+                {
+                    SetStatus("删除失败：" + res.Message);
+                    ShowToast("删除失败：" + res.Message, true);
+                }
             }
-            else
+            finally
             {
-                SetStatus("删除失败：" + res.Message);
-                ShowToast("删除失败：" + res.Message, true);
+                EndBusyAction();
             }
         }
 
         private async Task UninstallDesktopFlowAsync(InstalledApp app)
         {
+            if (_isActionBusy)
+            {
+                ShowToast("当前有正在执行的操作，请稍候...", true);
+                return;
+            }
+
             MessageBoxResult dr = MessageBox.Show(
                 this,
                 "即将运行“" + app.DisplayName + "”自带的卸载程序。\n卸载结束后，Sweeply 将自动深度扫描其残留文件和注册表项。\n\n是否继续？",
@@ -2267,39 +2610,53 @@ namespace Sweeply
                 MessageBoxImage.Question);
             if (dr != MessageBoxResult.Yes) return;
 
-            _loadingBar.Visibility = Visibility.Visible;
-            SetStatus("正在运行 " + app.DisplayName + " 的官方卸载程序，请在弹出的窗口中完成卸载...");
-
-            string err = string.Empty;
-            bool ok = await Task.Run(delegate { return CleanupEngine.LaunchStandardUninstaller(app, out err); });
-            _loadingBar.Visibility = Visibility.Collapsed;
-
-            if (!ok)
+            if (!TryBeginBusyAction()) return;
+            try
             {
-                MessageBoxResult fallback = MessageBox.Show(
-                    this,
-                    err + "\n\n是否直接执行深度残留扫描与强制清理？",
-                    "卸载程序未运行",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning);
-                if (fallback == MessageBoxResult.Yes)
-                {
-                    ScanAndCleanRemnantsAsync(app, true);
-                }
-                else if (!string.IsNullOrWhiteSpace(app.RegistryKeyPath) && !RemnantScanner.RegistryKeyExists(app.RegistryKeyPath))
-                {
-                    await LoadAllDataAsync();
-                }
-                return;
-            }
+                _loadingBar.Visibility = Visibility.Visible;
+                SetStatus("正在运行 " + app.DisplayName + " 的官方卸载程序，请在弹出的窗口中完成卸载...");
 
-            SetStatus("官方卸载已完成，正在深度扫描残留文件与注册表...");
-            await Task.Delay(1000);
-            ScanAndCleanRemnantsAsync(app, true);
+                string err = string.Empty;
+                bool ok = await Task.Run(delegate { return CleanupEngine.LaunchStandardUninstaller(app, out err); });
+                _loadingBar.Visibility = Visibility.Collapsed;
+
+                if (!ok)
+                {
+                    MessageBoxResult fallback = MessageBox.Show(
+                        this,
+                        err + "\n\n是否直接执行深度残留扫描与强制清理？",
+                        "卸载程序未运行",
+                        MessageBoxButton.YesNo,
+                        MessageBoxImage.Warning);
+                    if (fallback == MessageBoxResult.Yes)
+                    {
+                        await ScanAndCleanRemnantsCoreAsync(app, true);
+                    }
+                    else if (!string.IsNullOrWhiteSpace(app.RegistryKeyPath) && !RemnantScanner.RegistryKeyExists(app.RegistryKeyPath))
+                    {
+                        await LoadAllDataAsync();
+                    }
+                    return;
+                }
+
+                SetStatus("官方卸载已完成，正在深度扫描残留文件与注册表...");
+                await Task.Delay(1000);
+                await ScanAndCleanRemnantsCoreAsync(app, true);
+            }
+            finally
+            {
+                EndBusyAction();
+            }
         }
 
         private async Task UninstallAppxFlowAsync(InstalledApp app, bool removeProvisioned, bool allUsers)
         {
+            if (_isActionBusy)
+            {
+                ShowToast("当前有正在执行的操作，请稍候...", true);
+                return;
+            }
+
             string extra = "";
             if (removeProvisioned) extra += "\n• 同时移除系统预装包（Provisioned Package）";
             if (allUsers) extra += "\n• 为所有用户移除";
@@ -2312,39 +2669,60 @@ namespace Sweeply
                 app.IsWindowsInbox ? MessageBoxImage.Warning : MessageBoxImage.Question);
             if (dr != MessageBoxResult.Yes) return;
 
-            _loadingBar.Visibility = Visibility.Visible;
-            SetStatus("正在卸载 " + app.DisplayName + "...");
-
-            string err = string.Empty;
-            bool ok = await Task.Run(delegate { return AppxScanner.UninstallAppx(app, removeProvisioned, allUsers, out err); });
-            _loadingBar.Visibility = Visibility.Collapsed;
-
-            if (!ok)
+            if (!TryBeginBusyAction()) return;
+            try
             {
-                MessageBox.Show(this, "卸载失败：\n" + err, "卸载失败", MessageBoxButton.OK, MessageBoxImage.Error);
-                SetStatus("卸载失败：" + app.DisplayName);
-                return;
-            }
+                _loadingBar.Visibility = Visibility.Visible;
+                SetStatus("正在卸载 " + app.DisplayName + "...");
 
-            SetStatus("已卸载 " + app.DisplayName + "，正在检查本地残留...");
-            List<RemnantItem> remnants = await Task.Run(delegate { return RemnantScanner.ScanRemnants(app); });
-            if (remnants.Count > 0)
-            {
-                RemnantDialog dlg = new RemnantDialog(app, remnants);
-                dlg.Owner = this;
-                dlg.ShowDialog();
-            }
-            else
-            {
-                ShowToast("已成功卸载 " + app.DisplayName + "（无残留数据）");
-            }
+                string err = string.Empty;
+                bool ok = await Task.Run(delegate { return AppxScanner.UninstallAppx(app, removeProvisioned, allUsers, out err); });
+                _loadingBar.Visibility = Visibility.Collapsed;
 
-            await LoadAllDataAsync();
+                if (!ok)
+                {
+                    MessageBox.Show(this, "卸载失败：\n" + err, "卸载失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                    SetStatus("卸载失败：" + app.DisplayName);
+                    return;
+                }
+
+                SetStatus("已卸载 " + app.DisplayName + "，正在检查本地残留...");
+                List<RemnantItem> remnants = await Task.Run(delegate { return RemnantScanner.ScanRemnants(app); });
+                if (remnants.Count > 0)
+                {
+                    RemnantDialog dlg = new RemnantDialog(app, remnants);
+                    dlg.Owner = this;
+                    dlg.ShowDialog();
+                }
+                else
+                {
+                    ShowToast("已成功卸载 " + app.DisplayName + "（无残留数据）");
+                }
+
+                await LoadAllDataAsync();
+            }
+            finally
+            {
+                EndBusyAction();
+            }
         }
 
-        private async void ScanAndCleanRemnantsAsync(InstalledApp app, bool forceRefreshAfterClose = false)
+        private async Task ScanAndCleanRemnantsAsync(InstalledApp app, bool forceRefreshAfterClose = false)
         {
             if (app == null) return;
+            if (!TryBeginBusyAction()) return;
+            try
+            {
+                await ScanAndCleanRemnantsCoreAsync(app, forceRefreshAfterClose);
+            }
+            finally
+            {
+                EndBusyAction();
+            }
+        }
+
+        private async Task ScanAndCleanRemnantsCoreAsync(InstalledApp app, bool forceRefreshAfterClose)
+        {
             _loadingBar.Visibility = Visibility.Visible;
             SetStatus("正在深度扫描 " + app.DisplayName + " 的残留目录、注册表、快捷方式、自启项、计划任务与 PATH...");
 

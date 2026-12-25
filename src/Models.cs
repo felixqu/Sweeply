@@ -47,6 +47,7 @@ namespace Sweeply
     {
         private ImageSource _iconImage;
         private bool _iconLoaded;
+        private string _sizeText;
 
         public string Id { get; set; }
         public string DisplayName { get; set; }
@@ -55,7 +56,18 @@ namespace Sweeply
         public string InstallDateRaw { get; set; }
         public string InstallDateText { get; set; }
         public long SizeKb { get; set; }
-        public string SizeText { get; set; }
+        public string SizeText
+        {
+            get { return _sizeText; }
+            set
+            {
+                if (!string.Equals(_sizeText, value, StringComparison.Ordinal))
+                {
+                    _sizeText = value;
+                    OnPropertyChanged("SizeText");
+                }
+            }
+        }
 
         public AppCategory Category { get; set; }
         public string CategoryBadge { get; set; }

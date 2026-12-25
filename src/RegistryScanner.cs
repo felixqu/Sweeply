@@ -435,6 +435,17 @@ namespace Sweeply
         {
             if (string.IsNullOrWhiteSpace(path)) return string.Empty;
             string p = Environment.ExpandEnvironmentVariables(path.Trim().Trim('"'));
+            if (Path.IsPathRooted(p) &&
+                p.IndexOf('%') < 0 &&
+                !p.StartsWith(@"\\?\", StringComparison.Ordinal) &&
+                !p.StartsWith(@"\\.\", StringComparison.Ordinal))
+            {
+                try
+                {
+                    p = Path.GetFullPath(p);
+                }
+                catch { }
+            }
             if (p.Length > 3)
             {
                 p = p.TrimEnd('\\', '/');

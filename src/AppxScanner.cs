@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Threading.Tasks;
 using System.Xml;
 
 namespace Sweeply
@@ -405,14 +406,21 @@ namespace Sweeply
 
         private static int RunPowerShell(string script, out string stdout, out string stderr)
         {
+            return RunPowerShellWithTimeout(script, 60000, out stdout, out stderr);
+        }
+
+        public static int RunPowerShellWithTimeout(string script, int timeoutMs, out string stdout, out string stderr)
+        {
             stdout = string.Empty;
             stderr = string.Empty;
+            if (timeoutMs <= 0) timeoutMs = 60000;
+
             try
             {
-                string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+                string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script ?? string.Empty));
                 ProcessStartInfo psi = new ProcessStartInfo();
                 psi.FileName = "powershell.exe";
-                psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -EncodedCommand " + encoded;
+                psi.Arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + encoded;
                 psi.UseShellExecute = false;
                 psi.RedirectStandardOutput = true;
                 psi.RedirectStandardError = true;
@@ -423,9 +431,39 @@ namespace Sweeply
                 using (Process proc = Process.Start(psi))
                 {
                     if (proc == null) return -1;
-                    stdout = proc.StandardOutput.ReadToEnd();
-                    stderr = proc.StandardError.ReadToEnd();
-                    proc.WaitForExit(60000);
+
+                    // Drain stdout and stderr concurrently to prevent pipe buffer deadlock
+                    Task<string> outTask = proc.StandardOutput.ReadToEndAsync();
+                    Task<string> errTask = proc.StandardError.ReadToEndAsync();
+
+                    bool exited = proc.WaitForExit(timeoutMs);
+                    if (!exited)
+                    {
+                        try { proc.Kill(); } catch { }
+                        try { proc.WaitForExit(3000); } catch { }
+                        try { Task.WaitAll(new Task[] { outTask, errTask }, 2000); } catch { }
+
+                        if (outTask.Status == TaskStatus.RanToCompletion && outTask.Result != null)
+                        {
+                            stdout = outTask.Result;
+                        }
+                        string partialErr = (errTask.Status == TaskStatus.RanToCompletion && errTask.Result != null)
+                            ? errTask.Result.Trim()
+                            : string.Empty;
+                        string timeoutMsg = "PowerShell 执行超时（>" + timeoutMs + "ms），已强制终止。";
+                        stderr = string.IsNullOrEmpty(partialErr) ? timeoutMsg : (partialErr + Environment.NewLine + timeoutMsg);
+                        return -2;
+                    }
+
+                    try { Task.WaitAll(new Task[] { outTask, errTask }, 5000); } catch { }
+                    if (outTask.Status == TaskStatus.RanToCompletion && outTask.Result != null)
+                    {
+                        stdout = outTask.Result;
+                    }
+                    if (errTask.Status == TaskStatus.RanToCompletion && errTask.Result != null)
+                    {
+                        stderr = errTask.Result;
+                    }
                     return proc.ExitCode;
                 }
             }

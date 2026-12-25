@@ -287,65 +287,129 @@ namespace Sweeply
                 "<ResourceDictionary xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" " +
                 "xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">" +
 
-                // Thin modern Fluent ScrollBar that smoothly expands on mouse hover
+                // Thin modern Fluent ScrollBar (Vertical & Horizontal) that smoothly expands on mouse hover
                 "  <Style TargetType=\"ScrollBar\">" +
-                "    <Setter Property=\"Width\" Value=\"13\"/>" +
-                "    <Setter Property=\"MinWidth\" Value=\"13\"/>" +
                 "    <Setter Property=\"Background\" Value=\"Transparent\"/>" +
-                "    <Setter Property=\"Template\">" +
-                "      <Setter.Value>" +
-                "        <ControlTemplate TargetType=\"ScrollBar\">" +
-                "          <Grid x:Name=\"sbRoot\" Background=\"Transparent\" Margin=\"0,3,2,3\">" +
-                "            <Border x:Name=\"trackBg\" Background=\"Transparent\" CornerRadius=\"5.5\" Width=\"11\" HorizontalAlignment=\"Right\"/>" +
-                "            <Track x:Name=\"PART_Track\" IsDirectionReversed=\"True\">" +
-                "              <Track.Thumb>" +
-                "                <Thumb>" +
-                "                  <Thumb.Template>" +
-                "                    <ControlTemplate TargetType=\"Thumb\">" +
-                "                      <Border Background=\"Transparent\">" +
-                "                        <Border x:Name=\"thumbPill\" Width=\"4\" Background=\"" + p.ScrollThumb + "\" CornerRadius=\"2\" HorizontalAlignment=\"Right\" Margin=\"0,0,2,0\"/>" +
-                "                      </Border>" +
-                "                      <ControlTemplate.Triggers>" +
-                "                        <DataTrigger Binding=\"{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ScrollBar}}\" Value=\"True\">" +
-                "                          <Setter TargetName=\"thumbPill\" Property=\"Background\" Value=\"" + p.ScrollThumbHover + "\"/>" +
-                "                          <Setter TargetName=\"thumbPill\" Property=\"CornerRadius\" Value=\"4.5\"/>" +
-                "                          <Setter TargetName=\"thumbPill\" Property=\"Margin\" Value=\"0,0,1,0\"/>" +
-                "                          <DataTrigger.EnterActions>" +
-                "                            <BeginStoryboard>" +
-                "                              <Storyboard>" +
-                "                                <DoubleAnimation Storyboard.TargetName=\"thumbPill\" Storyboard.TargetProperty=\"Width\" To=\"9\" Duration=\"0:0:0.12\"/>" +
-                "                              </Storyboard>" +
-                "                            </BeginStoryboard>" +
-                "                          </DataTrigger.EnterActions>" +
-                "                          <DataTrigger.ExitActions>" +
-                "                            <BeginStoryboard>" +
-                "                              <Storyboard>" +
-                "                                <DoubleAnimation Storyboard.TargetName=\"thumbPill\" Storyboard.TargetProperty=\"Width\" To=\"4\" Duration=\"0:0:0.15\"/>" +
-                "                              </Storyboard>" +
-                "                            </BeginStoryboard>" +
-                "                          </DataTrigger.ExitActions>" +
-                "                        </DataTrigger>" +
-                "                        <Trigger Property=\"IsDragging\" Value=\"True\">" +
-                "                          <Setter TargetName=\"thumbPill\" Property=\"Background\" Value=\"" + p.ScrollThumbDrag + "\"/>" +
-                "                          <Setter TargetName=\"thumbPill\" Property=\"Width\" Value=\"9\"/>" +
-                "                          <Setter TargetName=\"thumbPill\" Property=\"CornerRadius\" Value=\"4.5\"/>" +
-                "                          <Setter TargetName=\"thumbPill\" Property=\"Margin\" Value=\"0,0,1,0\"/>" +
-                "                        </Trigger>" +
-                "                      </ControlTemplate.Triggers>" +
-                "                    </ControlTemplate>" +
-                "                  </Thumb.Template>" +
-                "                </Thumb>" +
-                "              </Track.Thumb>" +
-                "            </Track>" +
-                "          </Grid>" +
-                "          <ControlTemplate.Triggers>" +
-                "            <Trigger Property=\"IsMouseOver\" Value=\"True\">" +
-                "              <Setter TargetName=\"trackBg\" Property=\"Background\" Value=\"" + p.ScrollTrackHover + "\"/>" +
-                "            </Trigger>" +
-                "          </ControlTemplate.Triggers>" +
-                "        </ControlTemplate>" +
-                "      </Setter.Value>" +
-                "    </Setter>" +
+                "    <Style.Triggers>" +
+                "      <Trigger Property=\"Orientation\" Value=\"Vertical\">" +
+                "        <Setter Property=\"Width\" Value=\"13\"/>" +
+                "        <Setter Property=\"MinWidth\" Value=\"13\"/>" +
+                "        <Setter Property=\"Template\">" +
+                "          <Setter.Value>" +
+                "            <ControlTemplate TargetType=\"ScrollBar\">" +
+                "              <Grid x:Name=\"sbRoot\" Background=\"Transparent\" Margin=\"0,3,2,3\">" +
+                "                <Border x:Name=\"trackBg\" Background=\"Transparent\" CornerRadius=\"5.5\" Width=\"11\" HorizontalAlignment=\"Right\"/>" +
+                "                <Track x:Name=\"PART_Track\" IsDirectionReversed=\"True\">" +
+                "                  <Track.Thumb>" +
+                "                    <Thumb>" +
+                "                      <Thumb.Template>" +
+                "                        <ControlTemplate TargetType=\"Thumb\">" +
+                "                          <Border Background=\"Transparent\">" +
+                "                            <Border x:Name=\"thumbPill\" Width=\"4\" Background=\"" + p.ScrollThumb + "\" CornerRadius=\"2\" HorizontalAlignment=\"Right\" Margin=\"0,0,2,0\"/>" +
+                "                          </Border>" +
+                "                          <ControlTemplate.Triggers>" +
+                "                            <DataTrigger Binding=\"{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ScrollBar}}\" Value=\"True\">" +
+                "                              <Setter TargetName=\"thumbPill\" Property=\"Background\" Value=\"" + p.ScrollThumbHover + "\"/>" +
+                "                              <Setter TargetName=\"thumbPill\" Property=\"CornerRadius\" Value=\"4.5\"/>" +
+                "                              <Setter TargetName=\"thumbPill\" Property=\"Margin\" Value=\"0,0,1,0\"/>" +
+                "                              <DataTrigger.EnterActions>" +
+                "                                <BeginStoryboard>" +
+                "                                  <Storyboard>" +
+                "                                    <DoubleAnimation Storyboard.TargetName=\"thumbPill\" Storyboard.TargetProperty=\"Width\" To=\"9\" Duration=\"0:0:0.12\"/>" +
+                "                                  </Storyboard>" +
+                "                                </BeginStoryboard>" +
+                "                              </DataTrigger.EnterActions>" +
+                "                              <DataTrigger.ExitActions>" +
+                "                                <BeginStoryboard>" +
+                "                                  <Storyboard>" +
+                "                                    <DoubleAnimation Storyboard.TargetName=\"thumbPill\" Storyboard.TargetProperty=\"Width\" To=\"4\" Duration=\"0:0:0.15\"/>" +
+                "                                  </Storyboard>" +
+                "                                </BeginStoryboard>" +
+                "                              </DataTrigger.ExitActions>" +
+                "                            </DataTrigger>" +
+                "                            <Trigger Property=\"IsDragging\" Value=\"True\">" +
+                "                              <Setter TargetName=\"thumbPill\" Property=\"Background\" Value=\"" + p.ScrollThumbDrag + "\"/>" +
+                "                              <Setter TargetName=\"thumbPill\" Property=\"Width\" Value=\"9\"/>" +
+                "                              <Setter TargetName=\"thumbPill\" Property=\"CornerRadius\" Value=\"4.5\"/>" +
+                "                              <Setter TargetName=\"thumbPill\" Property=\"Margin\" Value=\"0,0,1,0\"/>" +
+                "                            </Trigger>" +
+                "                          </ControlTemplate.Triggers>" +
+                "                        </ControlTemplate>" +
+                "                      </Thumb.Template>" +
+                "                    </Thumb>" +
+                "                  </Track.Thumb>" +
+                "                </Track>" +
+                "              </Grid>" +
+                "              <ControlTemplate.Triggers>" +
+                "                <Trigger Property=\"IsMouseOver\" Value=\"True\">" +
+                "                  <Setter TargetName=\"trackBg\" Property=\"Background\" Value=\"" + p.ScrollTrackHover + "\"/>" +
+                "                </Trigger>" +
+                "              </ControlTemplate.Triggers>" +
+                "            </ControlTemplate>" +
+                "          </Setter.Value>" +
+                "        </Setter>" +
+                "      </Trigger>" +
+                "      <Trigger Property=\"Orientation\" Value=\"Horizontal\">" +
+                "        <Setter Property=\"Width\" Value=\"Auto\"/>" +
+                "        <Setter Property=\"MinWidth\" Value=\"0\"/>" +
+                "        <Setter Property=\"Height\" Value=\"13\"/>" +
+                "        <Setter Property=\"MinHeight\" Value=\"13\"/>" +
+                "        <Setter Property=\"Template\">" +
+                "          <Setter.Value>" +
+                "            <ControlTemplate TargetType=\"ScrollBar\">" +
+                "              <Grid x:Name=\"sbRootH\" Background=\"Transparent\" Margin=\"3,0,3,2\">" +
+                "                <Border x:Name=\"trackBgH\" Background=\"Transparent\" CornerRadius=\"5.5\" Height=\"11\" VerticalAlignment=\"Bottom\"/>" +
+                "                <Track x:Name=\"PART_Track\" IsDirectionReversed=\"False\">" +
+                "                  <Track.Thumb>" +
+                "                    <Thumb>" +
+                "                      <Thumb.Template>" +
+                "                        <ControlTemplate TargetType=\"Thumb\">" +
+                "                          <Border Background=\"Transparent\">" +
+                "                            <Border x:Name=\"thumbPillH\" Height=\"4\" Background=\"" + p.ScrollThumb + "\" CornerRadius=\"2\" VerticalAlignment=\"Bottom\" Margin=\"0,0,0,2\"/>" +
+                "                          </Border>" +
+                "                          <ControlTemplate.Triggers>" +
+                "                            <DataTrigger Binding=\"{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ScrollBar}}\" Value=\"True\">" +
+                "                              <Setter TargetName=\"thumbPillH\" Property=\"Background\" Value=\"" + p.ScrollThumbHover + "\"/>" +
+                "                              <Setter TargetName=\"thumbPillH\" Property=\"CornerRadius\" Value=\"4.5\"/>" +
+                "                              <Setter TargetName=\"thumbPillH\" Property=\"Margin\" Value=\"0,0,0,1\"/>" +
+                "                              <DataTrigger.EnterActions>" +
+                "                                <BeginStoryboard>" +
+                "                                  <Storyboard>" +
+                "                                    <DoubleAnimation Storyboard.TargetName=\"thumbPillH\" Storyboard.TargetProperty=\"Height\" To=\"9\" Duration=\"0:0:0.12\"/>" +
+                "                                  </Storyboard>" +
+                "                                </BeginStoryboard>" +
+                "                              </DataTrigger.EnterActions>" +
+                "                              <DataTrigger.ExitActions>" +
+                "                                <BeginStoryboard>" +
+                "                                  <Storyboard>" +
+                "                                    <DoubleAnimation Storyboard.TargetName=\"thumbPillH\" Storyboard.TargetProperty=\"Height\" To=\"4\" Duration=\"0:0:0.15\"/>" +
+                "                                  </Storyboard>" +
+                "                                </BeginStoryboard>" +
+                "                              </DataTrigger.ExitActions>" +
+                "                            </DataTrigger>" +
+                "                            <Trigger Property=\"IsDragging\" Value=\"True\">" +
+                "                              <Setter TargetName=\"thumbPillH\" Property=\"Background\" Value=\"" + p.ScrollThumbDrag + "\"/>" +
+                "                              <Setter TargetName=\"thumbPillH\" Property=\"Height\" Value=\"9\"/>" +
+                "                              <Setter TargetName=\"thumbPillH\" Property=\"CornerRadius\" Value=\"4.5\"/>" +
+                "                              <Setter TargetName=\"thumbPillH\" Property=\"Margin\" Value=\"0,0,0,1\"/>" +
+                "                            </Trigger>" +
+                "                          </ControlTemplate.Triggers>" +
+                "                        </ControlTemplate>" +
+                "                      </Thumb.Template>" +
+                "                    </Thumb>" +
+                "                  </Track.Thumb>" +
+                "                </Track>" +
+                "              </Grid>" +
+                "              <ControlTemplate.Triggers>" +
+                "                <Trigger Property=\"IsMouseOver\" Value=\"True\">" +
+                "                  <Setter TargetName=\"trackBgH\" Property=\"Background\" Value=\"" + p.ScrollTrackHover + "\"/>" +
+                "                </Trigger>" +
+                "              </ControlTemplate.Triggers>" +
+                "            </ControlTemplate>" +
+                "          </Setter.Value>" +
+                "        </Setter>" +
+                "      </Trigger>" +
+                "    </Style.Triggers>" +
                 "  </Style>" +
 
                 // Modern Fluent CheckBox
@@ -554,6 +618,7 @@ namespace Sweeply
         public const string IconShield = "M 8,1.5 L 13.5,3.8 L 13.5,8.2 C 13.5,11.5 11,13.6 8,14.8 C 5,13.6 2.5,11.5 2.5,8.2 L 2.5,3.8 Z";
         public const string IconTrash = "M 2.5,4.2 L 13.5,4.2 M 6,4.2 L 6,2.3 L 10,2.3 L 10,4.2 M 4,4.2 L 4.7,13.8 L 11.3,13.8 L 12,4.2 M 6.6,7 L 6.6,11.2 M 9.4,7 L 9.4,11.2";
         public const string IconSparkle = "M 8,1.5 L 9.6,6.4 L 14.5,8 L 9.6,9.6 L 8,14.5 L 6.4,9.6 L 1.5,8 L 6.4,6.4 Z";
+        public const string IconBrain = "M 6,2.5 C 3.8,2.5 2.5,4.2 2.5,6.2 C 2.5,7.4 3.1,8.3 3.5,8.8 C 3.1,9.5 3,10.5 3.6,11.6 C 4.3,12.8 5.6,13.5 7,13.5 L 7.5,13.5 L 7.5,2.5 Z M 10,2.5 C 12.2,2.5 13.5,4.2 13.5,6.2 C 13.5,7.4 12.9,8.3 12.5,8.8 C 12.9,9.5 13,10.5 12.4,11.6 C 11.7,12.8 10.4,13.5 9,13.5 L 8.5,13.5 L 8.5,2.5 Z";
         public const string IconWarning = "M 8,2 L 14.5,13.5 L 1.5,13.5 Z M 8,6.2 L 8,9.8 M 8,11.6 L 8,11.9";
         public const string IconCheck = "M 2.5,8.5 L 6.2,12.2 L 13.5,4.2";
         public const string IconLock = "M 4,7.2 L 12,7.2 L 12,13.5 L 4,13.5 Z M 5.5,7.2 L 5.5,5 C 5.5,3.4 6.6,2.2 8,2.2 C 9.4,2.2 10.5,3.4 10.5,5 L 10.5,7.2";
@@ -562,6 +627,7 @@ namespace Sweeply
         public const string IconSystem = "M 2,3 L 14,3 L 14,11 L 2,11 Z M 5.5,13.8 L 10.5,13.8 M 8,11 L 8,13.8";
         public const string IconPower = "M 8,1.8 L 8,7.6 M 4.6,3.8 A 5.4,5.4 0 1 0 11.4,3.8";
         public const string IconApps = "M 2,2 L 6.8,2 L 6.8,6.8 L 2,6.8 Z M 9.2,2 L 14,2 L 14,6.8 L 9.2,6.8 Z M 2,9.2 L 6.8,9.2 L 6.8,14 L 2,14 Z M 9.2,9.2 L 14,9.2 L 14,14 L 9.2,14 Z";
+        public const string IconInfo = "M 8,1.5 A 6.5,6.5 0 1 0 8,14.5 A 6.5,6.5 0 1 0 8,1.5 Z M 8,7.2 L 8,11.2 M 8,4.6 L 8,5.0";
 
         public static UIElement CreateVectorIcon(string pathData, string strokeHex, double size, double strokeWidth)
         {

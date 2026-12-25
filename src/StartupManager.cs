@@ -326,9 +326,25 @@ namespace Sweeply
             }
         }
 
+        private static void ReleaseCom(object comObj)
+        {
+            if (comObj != null)
+            {
+                try
+                {
+                    if (Marshal.IsComObject(comObj))
+                    {
+                        Marshal.FinalReleaseComObject(comObj);
+                    }
+                }
+                catch { }
+            }
+        }
+
         private static void ScanScheduledTasks(List<StartupItem> results)
         {
             object comService = null;
+            object rootFolderObj = null;
             try
             {
                 Type tsType = Type.GetTypeFromProgID("Schedule.Service");
@@ -337,18 +353,16 @@ namespace Sweeply
                 comService = Activator.CreateInstance(tsType);
                 dynamic service = comService;
                 service.Connect();
-                dynamic rootFolder = service.GetFolder("\\");
-                WalkTaskFolder(rootFolder, results);
+                rootFolderObj = service.GetFolder("\\");
+                WalkTaskFolder(rootFolderObj, results);
             }
             catch
             {
             }
             finally
             {
-                if (comService != null)
-                {
-                    try { Marshal.FinalReleaseComObject(comService); } catch { }
-                }
+                ReleaseCom(rootFolderObj);
+                ReleaseCom(comService);
             }
         }
 
@@ -366,41 +380,62 @@ namespace Sweeply
                 return;
             }
 
+            object tasksObj = null;
             try
             {
-                dynamic tasks = folder.GetTasks(1); // TASK_ENUM_HIDDEN = 1
+                tasksObj = folder.GetTasks(1); // TASK_ENUM_HIDDEN = 1
+                dynamic tasks = tasksObj;
                 int count = (int)tasks.Count;
                 for (int i = 1; i <= count; i++)
                 {
+                    object taskObj = null;
+                    object defObj = null;
                     try
                     {
-                        dynamic task = tasks[i];
+                        taskObj = tasks[i];
+                        dynamic task = taskObj;
                         string taskName = (string)task.Name;
                         string taskPath = (string)task.Path;
                         bool enabled = (bool)task.Enabled;
 
-                        dynamic def = task.Definition;
-                        if (def == null) continue;
+                        defObj = task.Definition;
+                        if (defObj == null) continue;
+                        dynamic def = defObj;
 
                         string execPath = string.Empty;
                         string execArgs = string.Empty;
+                        object actionsObj = null;
                         try
                         {
-                            dynamic actions = def.Actions;
+                            actionsObj = def.Actions;
+                            dynamic actions = actionsObj;
                             int actCount = (int)actions.Count;
                             for (int a = 1; a <= actCount; a++)
                             {
-                                dynamic act = actions[a];
-                                int actType = (int)act.Type;
-                                if (actType == 0) // TASK_ACTION_EXEC
+                                object actObj = null;
+                                try
                                 {
-                                    execPath = (string)(act.Path ?? string.Empty);
-                                    execArgs = (string)(act.Arguments ?? string.Empty);
-                                    break;
+                                    actObj = actions[a];
+                                    dynamic act = actObj;
+                                    int actType = (int)act.Type;
+                                    if (actType == 0) // TASK_ACTION_EXEC
+                                    {
+                                        execPath = (string)(act.Path ?? string.Empty);
+                                        execArgs = (string)(act.Arguments ?? string.Empty);
+                                        break;
+                                    }
+                                }
+                                finally
+                                {
+                                    ReleaseCom(actObj);
                                 }
                             }
                         }
                         catch { }
+                        finally
+                        {
+                            ReleaseCom(actionsObj);
+                        }
 
                         if (string.IsNullOrWhiteSpace(execPath)) continue;
 
@@ -412,16 +447,25 @@ namespace Sweeply
 
                         string triggerSummary = DescribeTaskTriggers(def);
                         string author = string.Empty;
+                        object regInfoObj = null;
                         try
                         {
-                            dynamic regInfo = def.RegistrationInfo;
-                            if (regInfo != null && regInfo.Author != null)
+                            regInfoObj = def.RegistrationInfo;
+                            if (regInfoObj != null)
                             {
-                                author = ((string)regInfo.Author).Trim();
-                                if (author.Contains("\\") || author.StartsWith("S-1-5-")) author = string.Empty;
+                                dynamic regInfo = regInfoObj;
+                                if (regInfo.Author != null)
+                                {
+                                    author = ((string)regInfo.Author).Trim();
+                                    if (author.Contains("\\") || author.StartsWith("S-1-5-")) author = string.Empty;
+                                }
                             }
                         }
                         catch { }
+                        finally
+                        {
+                            ReleaseCom(regInfoObj);
+                        }
 
                         bool missing = false;
                         if (Path.IsPathRooted(cleanExe) && cleanExe.Length >= 3 && cleanExe[1] == ':')
@@ -459,24 +503,45 @@ namespace Sweeply
                         results.Add(item);
                     }
                     catch { }
+                    finally
+                    {
+                        ReleaseCom(defObj);
+                        ReleaseCom(taskObj);
+                    }
                 }
             }
             catch { }
+            finally
+            {
+                ReleaseCom(tasksObj);
+            }
 
+            object subFoldersObj = null;
             try
             {
-                dynamic subFolders = folder.GetFolders(0);
+                subFoldersObj = folder.GetFolders(0);
+                dynamic subFolders = subFoldersObj;
                 int subCount = (int)subFolders.Count;
                 for (int i = 1; i <= subCount; i++)
                 {
+                    object subFolderObj = null;
                     try
                     {
-                        WalkTaskFolder(subFolders[i], results);
+                        subFolderObj = subFolders[i];
+                        WalkTaskFolder(subFolderObj, results);
                     }
                     catch { }
+                    finally
+                    {
+                        ReleaseCom(subFolderObj);
+                    }
                 }
             }
             catch { }
+            finally
+            {
+                ReleaseCom(subFoldersObj);
+            }
         }
 
         private static string CleanTaskExePath(string raw)
@@ -516,20 +581,35 @@ namespace Sweeply
             bool hasLogon = false;
             bool hasSchedule = false;
             bool hasEvent = false;
+            object triggersObj = null;
             try
             {
-                dynamic triggers = def.Triggers;
+                triggersObj = def.Triggers;
+                dynamic triggers = triggersObj;
                 int count = (int)triggers.Count;
                 for (int i = 1; i <= count; i++)
                 {
-                    int t = (int)triggers[i].Type;
-                    if (t == 8) hasBoot = true;
-                    else if (t == 9) hasLogon = true;
-                    else if (t == 1 || t == 2 || t == 3 || t == 4 || t == 5) hasSchedule = true;
-                    else if (t == 0 || t == 6 || t == 7 || t == 11) hasEvent = true;
+                    object trigObj = null;
+                    try
+                    {
+                        trigObj = triggers[i];
+                        int t = (int)((dynamic)trigObj).Type;
+                        if (t == 8) hasBoot = true;
+                        else if (t == 9) hasLogon = true;
+                        else if (t == 1 || t == 2 || t == 3 || t == 4 || t == 5) hasSchedule = true;
+                        else if (t == 0 || t == 6 || t == 7 || t == 11) hasEvent = true;
+                    }
+                    finally
+                    {
+                        ReleaseCom(trigObj);
+                    }
                 }
             }
             catch { }
+            finally
+            {
+                ReleaseCom(triggersObj);
+            }
 
             if (hasBoot && hasLogon) return "开机 / 登录启动";
             if (hasBoot) return "开机启动";
@@ -678,13 +758,73 @@ namespace Sweeply
             return ExecuteDeleteDirect(item.Source, item.Name, item.LocationPath, useRecycleBin, backupRegistry, backupDir);
         }
 
+        public static bool IsSafeScheduledTaskPath(string taskPath)
+        {
+            if (string.IsNullOrWhiteSpace(taskPath) ||
+                taskPath.IndexOf('"') >= 0 ||
+                taskPath.IndexOf('\r') >= 0 ||
+                taskPath.IndexOf('\n') >= 0 ||
+                taskPath.IndexOf("..", StringComparison.Ordinal) >= 0)
+            {
+                return false;
+            }
+
+            string p = taskPath.Trim();
+            if (!p.StartsWith("\\")) p = "\\" + p;
+            if (p == "\\" || p.EndsWith("\\") || p.IndexOf("\\\\", StringComparison.Ordinal) >= 0)
+            {
+                return false;
+            }
+
+            if (p.Equals(@"\Microsoft\Windows", StringComparison.OrdinalIgnoreCase) ||
+                p.StartsWith(@"\Microsoft\Windows\", StringComparison.OrdinalIgnoreCase) ||
+                p.Equals(@"\Microsoft\XblGameSave", StringComparison.OrdinalIgnoreCase) ||
+                p.StartsWith(@"\Microsoft\XblGameSave\", StringComparison.OrdinalIgnoreCase) ||
+                p.Equals(@"\SoftLanding", StringComparison.OrdinalIgnoreCase) ||
+                p.StartsWith(@"\SoftLanding\", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
         public static int RunElevatedStartupWorker(string planPath)
         {
             try
             {
-                if (!File.Exists(planPath)) return 2;
-                StartupActionPlan plan = DeserializeFromFile<StartupActionPlan>(planPath);
+                string canonicalPlanPath, dummyResult, dummyBackup;
+                if (!CleanupEngine.ValidateElevatedIpcPaths(
+                    planPath,
+                    "sweeply_startup_plan_",
+                    "sweeply_startup_res_",
+                    null,
+                    null,
+                    true,
+                    out canonicalPlanPath,
+                    out dummyResult,
+                    out dummyBackup))
+                {
+                    return 5;
+                }
+
+                StartupActionPlan plan = DeserializeFromFile<StartupActionPlan>(canonicalPlanPath);
                 if (plan == null) return 3;
+
+                string validatedResultPath, validatedBackupDir;
+                if (!CleanupEngine.ValidateElevatedIpcPaths(
+                    canonicalPlanPath,
+                    "sweeply_startup_plan_",
+                    "sweeply_startup_res_",
+                    plan.ResultPath,
+                    plan.BackupDir,
+                    true,
+                    out canonicalPlanPath,
+                    out validatedResultPath,
+                    out validatedBackupDir))
+                {
+                    return 6;
+                }
 
                 StartupSource src;
                 if (!Enum.TryParse<StartupSource>(plan.Source, out src)) return 4;
@@ -696,16 +836,20 @@ namespace Sweeply
                         ? ExecuteTaskToggleDirect(plan.LocationPath, plan.Enable)
                         : ExecuteToggleDirect(src, plan.Name, plan.Enable);
                 }
-                else
+                else if (string.Equals(plan.Action, "Delete", StringComparison.OrdinalIgnoreCase))
                 {
                     res = (src == StartupSource.ScheduledTask)
-                        ? ExecuteTaskDeleteDirect(plan.LocationPath, plan.BackupRegistry, plan.BackupDir)
-                        : ExecuteDeleteDirect(src, plan.Name, plan.LocationPath, plan.UseRecycleBin, plan.BackupRegistry, plan.BackupDir);
+                        ? ExecuteTaskDeleteDirect(plan.LocationPath, plan.BackupRegistry, validatedBackupDir)
+                        : ExecuteDeleteDirect(src, plan.Name, plan.LocationPath, plan.UseRecycleBin, plan.BackupRegistry, validatedBackupDir);
+                }
+                else
+                {
+                    return 7;
                 }
 
-                if (!string.IsNullOrWhiteSpace(plan.ResultPath))
+                if (!string.IsNullOrWhiteSpace(validatedResultPath))
                 {
-                    SerializeToFile(plan.ResultPath, res);
+                    SerializeToFile(validatedResultPath, res);
                 }
                 return res.Success ? 0 : 1;
             }
@@ -717,18 +861,29 @@ namespace Sweeply
 
         public static StartupActionResult ExecuteTaskToggleDirect(string taskPath, bool enable)
         {
+            if (!IsSafeScheduledTaskPath(taskPath))
+            {
+                return new StartupActionResult { Success = false, Message = "安全拦截：禁止修改或删除 Windows 核心计划任务。" };
+            }
+
+            object serviceObj = null;
+            object folderObj = null;
+            object taskObj = null;
             try
             {
                 Type tsType = Type.GetTypeFromProgID("Schedule.Service");
                 if (tsType == null) return new StartupActionResult { Success = false, Message = "无法初始化计划任务服务。" };
 
-                dynamic service = Activator.CreateInstance(tsType);
+                serviceObj = Activator.CreateInstance(tsType);
+                dynamic service = serviceObj;
                 service.Connect();
 
                 string folderPath, taskName;
                 SplitTaskPath(taskPath, out folderPath, out taskName);
-                dynamic folder = service.GetFolder(folderPath);
-                dynamic task = folder.GetTask(taskName);
+                folderObj = service.GetFolder(folderPath);
+                dynamic folder = folderObj;
+                taskObj = folder.GetTask(taskName);
+                dynamic task = taskObj;
                 task.Enabled = enable;
 
                 bool verified = ((bool)task.Enabled) == enable;
@@ -744,48 +899,74 @@ namespace Sweeply
             {
                 return new StartupActionResult { Success = false, Message = ex.Message };
             }
+            finally
+            {
+                ReleaseCom(taskObj);
+                ReleaseCom(folderObj);
+                ReleaseCom(serviceObj);
+            }
         }
 
         public static StartupActionResult ExecuteTaskDeleteDirect(string taskPath, bool backupXml, string backupDir)
         {
+            if (!IsSafeScheduledTaskPath(taskPath))
+            {
+                return new StartupActionResult { Success = false, Message = "安全拦截：禁止修改或删除 Windows 核心计划任务。" };
+            }
+
+            object serviceObj = null;
+            object folderObj = null;
             try
             {
                 Type tsType = Type.GetTypeFromProgID("Schedule.Service");
                 if (tsType == null) return new StartupActionResult { Success = false, Message = "无法初始化计划任务服务。" };
 
-                dynamic service = Activator.CreateInstance(tsType);
+                serviceObj = Activator.CreateInstance(tsType);
+                dynamic service = serviceObj;
                 service.Connect();
 
                 string folderPath, taskName;
                 SplitTaskPath(taskPath, out folderPath, out taskName);
-                dynamic folder = service.GetFolder(folderPath);
+                folderObj = service.GetFolder(folderPath);
+                dynamic folder = folderObj;
 
                 string savedBackupDir = string.Empty;
                 if (backupXml && !string.IsNullOrWhiteSpace(backupDir))
                 {
+                    object taskObj = null;
                     try
                     {
-                        dynamic task = folder.GetTask(taskName);
-                        string xml = (string)task.Xml;
+                        taskObj = folder.GetTask(taskName);
+                        string xml = (string)((dynamic)taskObj).Xml;
                         if (!string.IsNullOrWhiteSpace(xml))
                         {
                             Directory.CreateDirectory(backupDir);
-                            File.WriteAllText(Path.Combine(backupDir, "scheduled_task_backup.xml"), xml, Encoding.Unicode);
+                            string xmlFileName = BuildUniqueBackupFileName("task", taskName, ".xml", backupDir);
+                            File.WriteAllText(Path.Combine(backupDir, xmlFileName), xml, Encoding.Unicode);
                             savedBackupDir = backupDir;
                         }
                     }
                     catch { }
+                    finally
+                    {
+                        ReleaseCom(taskObj);
+                    }
                 }
 
                 folder.DeleteTask(taskName, 0);
 
                 bool stillExists = false;
+                object checkObj = null;
                 try
                 {
-                    dynamic check = folder.GetTask(taskName);
-                    if (check != null) stillExists = true;
+                    checkObj = folder.GetTask(taskName);
+                    if (checkObj != null) stillExists = true;
                 }
                 catch { stillExists = false; }
+                finally
+                {
+                    ReleaseCom(checkObj);
+                }
 
                 return new StartupActionResult
                 {
@@ -799,6 +980,11 @@ namespace Sweeply
             catch (Exception ex)
             {
                 return new StartupActionResult { Success = false, Message = ex.Message };
+            }
+            finally
+            {
+                ReleaseCom(folderObj);
+                ReleaseCom(serviceObj);
             }
         }
 
@@ -874,6 +1060,15 @@ namespace Sweeply
             {
                 if (source == StartupSource.UserStartupFolder || source == StartupSource.CommonStartupFolder)
                 {
+                    if (!CleanupEngine.IsSafeRemovableShortcutFile(locationPath))
+                    {
+                        return new StartupActionResult
+                        {
+                            Success = false,
+                            Message = "安全拦截：仅允许删除启动文件夹内的启动项文件。"
+                        };
+                    }
+
                     if (File.Exists(locationPath))
                     {
                         if (useRecycleBin)
@@ -917,10 +1112,16 @@ namespace Sweeply
                     ? RegistryView.Registry32
                     : (source == StartupSource.RegistryLocalMachine64 ? RegistryView.Registry64 : RegistryView.Default);
 
+                string canonicalKeyDisplay = source == StartupSource.RegistryCurrentUser
+                    ? @"HKCU\" + RunSubPath
+                    : (source == StartupSource.RegistryLocalMachine32
+                        ? @"HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run"
+                        : @"HKLM\" + RunSubPath);
+
                 string savedBackupDir = string.Empty;
                 if (backupRegistry && !string.IsNullOrWhiteSpace(backupDir))
                 {
-                    ExportRunKeyBackup(locationPath, backupDir);
+                    ExportRunKeyBackup(canonicalKeyDisplay, backupDir);
                     savedBackupDir = backupDir;
                 }
 
@@ -961,8 +1162,9 @@ namespace Sweeply
         private static StartupActionResult RunElevatedStartupAction(StartupActionPlan plan)
         {
             string tempId = Guid.NewGuid().ToString("N");
-            string planPath = Path.Combine(Path.GetTempPath(), "sweeply_startup_plan_" + tempId + ".xml");
-            string resultPath = Path.Combine(Path.GetTempPath(), "sweeply_startup_res_" + tempId + ".xml");
+            Directory.CreateDirectory(CleanupEngine.IpcDir);
+            string planPath = Path.Combine(CleanupEngine.IpcDir, "sweeply_startup_plan_" + tempId + ".xml");
+            string resultPath = Path.Combine(CleanupEngine.IpcDir, "sweeply_startup_res_" + tempId + ".xml");
             plan.ResultPath = resultPath;
 
             try
@@ -1029,6 +1231,41 @@ namespace Sweeply
             }
         }
 
+        public static void TryDeleteApprovedEntry(StartupSource source, string name)
+        {
+            if (string.IsNullOrWhiteSpace(name)) return;
+            RegistryHive hive;
+            string subPath;
+            GetApprovedLocation(source, out hive, out subPath);
+            TryDeleteApprovedValue(hive, subPath, name);
+        }
+
+        public static string BuildUniqueBackupFileName(string prefix, string itemLabel, string extension, string backupDir)
+        {
+            string safeLabel = Regex.Replace(itemLabel ?? string.Empty, @"[^A-Za-z0-9\u4e00-\u9fff_-]", "_");
+            safeLabel = Regex.Replace(safeLabel, @"_+", "_").Trim('_');
+            if (string.IsNullOrEmpty(safeLabel)) safeLabel = "item";
+            if (safeLabel.Length > 40) safeLabel = safeLabel.Substring(0, 40).TrimEnd('_');
+            if (string.IsNullOrEmpty(safeLabel)) safeLabel = "item";
+
+            string baseName = prefix + "_" + safeLabel;
+            string candidate = baseName + extension;
+            if (!string.IsNullOrWhiteSpace(backupDir))
+            {
+                int suffix = 2;
+                while (File.Exists(Path.Combine(backupDir, candidate)) && suffix < 1000)
+                {
+                    candidate = baseName + "_" + suffix + extension;
+                    suffix++;
+                }
+                if (File.Exists(Path.Combine(backupDir, candidate)))
+                {
+                    candidate = baseName + "_" + Guid.NewGuid().ToString("N").Substring(0, 6) + extension;
+                }
+            }
+            return candidate;
+        }
+
         private static void TryDeleteApprovedValue(RegistryHive hive, string subPath, string name)
         {
             try
@@ -1047,7 +1284,6 @@ namespace Sweeply
             try
             {
                 Directory.CreateDirectory(backupDir);
-                string outFile = Path.Combine(backupDir, "startup_run_backup.reg");
                 string regPath = fullKeyDisplay;
                 if (regPath.StartsWith(@"HKLM\", StringComparison.OrdinalIgnoreCase))
                     regPath = @"HKEY_LOCAL_MACHINE\" + regPath.Substring(5);
@@ -1055,6 +1291,10 @@ namespace Sweeply
                     regPath = @"HKEY_CURRENT_USER\" + regPath.Substring(5);
 
                 string viewFlag = regPath.IndexOf(@"\WOW6432Node\", StringComparison.OrdinalIgnoreCase) >= 0 ? "/reg:32" : "/reg:64";
+                string label = regPath.StartsWith(@"HKEY_CURRENT_USER\", StringComparison.OrdinalIgnoreCase)
+                    ? "hkcu"
+                    : (viewFlag == "/reg:32" ? "hklm32" : "hklm64");
+                string outFile = Path.Combine(backupDir, BuildUniqueBackupFileName("startup_run", label, ".reg", backupDir));
                 ProcessStartInfo psi = new ProcessStartInfo();
                 psi.FileName = "reg.exe";
                 psi.Arguments = string.Format("export \"{0}\" \"{1}\" /y {2}", regPath, outFile, viewFlag);

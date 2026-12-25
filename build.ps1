@@ -24,6 +24,9 @@ $sources = @(
     (Join-Path $srcDir 'RemnantScanner.cs'),
     (Join-Path $srcDir 'StartupManager.cs'),
     (Join-Path $srcDir 'CleanupEngine.cs'),
+    (Join-Path $srcDir 'AiAdvisor.cs'),
+    (Join-Path $srcDir 'AiSettingsDialog.cs'),
+    (Join-Path $srcDir 'AboutDialog.cs'),
     (Join-Path $srcDir 'RemnantDialog.cs'),
     (Join-Path $srcDir 'MainWindow.cs'),
     (Join-Path $srcDir 'Program.cs')
@@ -43,6 +46,8 @@ $argsList = @(
     '/reference:System.dll',
     '/reference:System.Core.dll',
     '/reference:System.Xml.dll',
+    '/reference:System.Security.dll',
+    '/reference:System.Web.Extensions.dll',
     '/reference:System.Drawing.dll',
     '/reference:System.Xaml.dll',
     '/reference:Microsoft.CSharp.dll',
